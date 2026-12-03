@@ -68,7 +68,31 @@ def _verify_login_recaptcha(request, token):
         logger.exception("Could not verify reCAPTCHA response")
         return False, "Verifikasi reCAPTCHA tidak tersedia. Silakan coba lagi."
 
-    if not isinstance(result, dict) or not result.get("success"):
+    if not isinstance(result, dict):
+        logger.warning("reCAPTCHA verification failed: invalid response")
+        return False, "Verifikasi reCAPTCHA gagal. Silakan centang ulang."
+
+    if not result.get("success"):
+        known_error_codes = {
+            "bad-request",
+            "invalid-input-response",
+            "invalid-input-secret",
+            "missing-input-response",
+            "missing-input-secret",
+            "timeout-or-duplicate",
+        }
+        error_codes = result.get("error-codes", [])
+        if not isinstance(error_codes, list):
+            error_codes = []
+        safe_error_codes = [
+            code
+            for code in error_codes
+            if isinstance(code, str) and code in known_error_codes
+        ]
+        logger.warning(
+            "reCAPTCHA verification failed (error_codes=%s)",
+            ",".join(safe_error_codes) or "unspecified",
+        )
         return False, "Verifikasi reCAPTCHA gagal. Silakan centang ulang."
     response_host = result.get("hostname")
     request_host = urlsplit(f"//{request.get_host()}").hostname

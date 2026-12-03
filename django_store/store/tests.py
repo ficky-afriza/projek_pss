@@ -227,19 +227,25 @@ class StoreFlowTests(TestCase):
     @patch("store.views.urlopen")
     def test_login_rejects_recaptcha_token_google_does_not_accept(self, urlopen_mock):
         response_body = urlopen_mock.return_value.__enter__.return_value
-        response_body.read.return_value = b'{"success": false}'
-
-        response = self.client.post(
-            reverse("login"),
-            {
-                "username": "pembeli",
-                "password": "KataSandiAman123!",
-                "g-recaptcha-response": "invalid-test-token",
-            },
+        response_body.read.return_value = (
+            b'{"success": false, "error-codes": ["invalid-input-secret"]}'
         )
+
+        with self.assertLogs("store.views", level="WARNING") as log_context:
+            response = self.client.post(
+                reverse("login"),
+                {
+                    "username": "pembeli",
+                    "password": "KataSandiAman123!",
+                    "g-recaptcha-response": "invalid-test-token",
+                },
+            )
 
         self.assertContains(response, "Verifikasi reCAPTCHA gagal.")
         self.assertFalse(response.wsgi_request.user.is_authenticated)
+        self.assertIn("invalid-input-secret", log_context.output[0])
+        self.assertNotIn("secret-test", log_context.output[0])
+        self.assertNotIn("invalid-test-token", log_context.output[0])
 
     @patch("store.views._verify_login_recaptcha", return_value=(True, None))
     def test_login_does_not_require_an_email(self, verify_recaptcha):
