@@ -12,6 +12,7 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
+from .forms import AccountForm
 from .models import AccountProfile, Category, Discount, Order, OrderItem, Product
 from .views import ShippingProviderError
 
@@ -362,6 +363,60 @@ class StoreFlowTests(TestCase):
             response = self.client.get(reverse("account"))
 
         self.assertContains(response, '<img src="/media/profiles/avatar.png"')
+
+    def test_account_displays_uploaded_profile_video(self):
+        upload = SimpleUploadedFile(
+            "avatar.mp4",
+            b"\x00\x00\x00\x18ftypisom\x00\x00\x02\x00isom",
+            "video/mp4",
+        )
+        self.client.force_login(self.user)
+
+        with TemporaryDirectory() as media_root, override_settings(MEDIA_ROOT=media_root):
+            response = self.client.post(
+                reverse("account"),
+                {
+                    "username": "pembeli",
+                    "email": "",
+                    "avatar": upload,
+                },
+            )
+            self.assertRedirects(response, reverse("account"))
+            response = self.client.get(reverse("account"))
+
+        self.assertContains(
+            response,
+            '<video src="/media/profiles/avatar.mp4" width="120" height="120" autoplay loop muted playsinline',
+        )
+
+    def test_account_rejects_invalid_video_and_oversized_avatar(self):
+        self.client.force_login(self.user)
+        invalid_video = SimpleUploadedFile("avatar.mp4", b"not a video", "video/mp4")
+
+        response = self.client.post(
+            reverse("account"),
+            {
+                "username": "pembeli",
+                "email": "",
+                "avatar": invalid_video,
+            },
+        )
+        self.assertContains(response, "File video MP4 atau WebM tidak valid.")
+
+        oversized_video = SimpleUploadedFile(
+            "avatar.mp4",
+            b"\x00\x00\x00\x18ftypisom",
+            "video/mp4",
+        )
+        oversized_video.size = 20 * 1024 * 1024 + 1
+        form = AccountForm(
+            data={"username": self.user.username, "email": self.user.email},
+            files={"avatar": oversized_video},
+            instance=self.user,
+        )
+
+        self.assertFalse(form.is_valid())
+        self.assertIn("Ukuran foto atau video profil maksimal 20 MB.", form.errors["avatar"])
 
     def test_admin_order_page_is_staff_only(self):
         self.client.force_login(self.user)

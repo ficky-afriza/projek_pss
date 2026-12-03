@@ -147,11 +147,11 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .account-security{margin:18px 0 0;padding-top:16px;border-top:1px solid var(--line)}
 .account-security .button{width:auto}
 .profile-photo{display:flex;justify-content:center;margin:8px 0 24px}
-.profile-photo img,.profile-photo-placeholder{display:grid;width:120px;height:120px;place-items:center;object-fit:cover;border:3px solid #c39a43;border-radius:50%;background:#172028;color:#e3c36f;font-size:1.8rem;font-weight:700;box-shadow:0 6px 18px rgba(48,39,20,.12)}
-.profile-photo img{display:block}
+.profile-photo img,.profile-photo video,.profile-photo-placeholder{display:grid;width:120px;height:120px;place-items:center;object-fit:cover;border:3px solid #c39a43;border-radius:50%;background:#172028;color:#e3c36f;font-size:1.8rem;font-weight:700;box-shadow:0 6px 18px rgba(48,39,20,.12)}
+.profile-photo img,.profile-photo video{display:block}
 .account-nav{display:inline-flex;align-items:center;gap:8px}
-.account-nav img,.account-nav-placeholder{display:grid;width:34px;height:34px;place-items:center;object-fit:cover;border:2px solid #c39a43;border-radius:50%;background:#172028;color:#e3c36f;font-size:.85rem;font-weight:700}
-.account-nav img{display:block}
+.account-nav img,.account-nav video,.account-nav-placeholder{display:grid;width:34px;height:34px;place-items:center;object-fit:cover;border:2px solid #c39a43;border-radius:50%;background:#172028;color:#e3c36f;font-size:.85rem;font-weight:700}
+.account-nav img,.account-nav video{display:block}
 nav .account-nav:hover{text-decoration:none}
 .account-menu{position:relative;flex:none}
 .account-menu summary{display:inline-flex;width:34px;height:34px;align-items:center;justify-content:center;list-style:none;border:1px solid rgba(227,195,111,.45);border-radius:8px;color:#f4ead1;cursor:pointer}

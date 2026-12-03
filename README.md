@@ -5,7 +5,7 @@ Aplikasi toko online ini sekarang menggunakan Python dan Django. Source CodeIgni
 ## Fitur
 
 - Katalog dengan filter kategori, pencarian, paginasi, dan detail produk
-- Registrasi, autentikasi, profil, dan foto profil
+- Registrasi, autentikasi, profil, serta foto atau video profil yang diputar berulang
 - Keranjang dengan validasi stok
 - Checkout transaksional, diskon harian, dan riwayat pesanan
 - Unggah bukti pembayaran dan pengelolaan melalui Django Admin

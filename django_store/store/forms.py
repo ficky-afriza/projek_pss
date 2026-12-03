@@ -1,8 +1,22 @@
+from pathlib import Path
+
 from django import forms
 from django.contrib.auth.forms import UserCreationForm
 from django.contrib.auth.models import User
+from PIL import Image, UnidentifiedImageError
 
 from .models import AccountProfile, ContactMessage, Order, Product
+
+
+MAX_AVATAR_SIZE = 20 * 1024 * 1024
+AVATAR_IMAGE_FORMATS = {
+    ".jpg": {"JPEG"},
+    ".jpeg": {"JPEG"},
+    ".png": {"PNG"},
+    ".gif": {"GIF"},
+    ".webp": {"WEBP"},
+}
+AVATAR_VIDEO_EXTENSIONS = {".mp4", ".webm"}
 
 
 class RegistrationForm(UserCreationForm):
@@ -59,7 +73,14 @@ class ContactForm(forms.ModelForm):
 
 
 class AccountForm(forms.ModelForm):
-    avatar = forms.ImageField(required=False, label="Foto profil")
+    avatar = forms.FileField(
+        required=False,
+        label="Foto atau video profil",
+        help_text="JPG, PNG, GIF, WebP, MP4, atau WebM; ukuran maksimal 20 MB.",
+        widget=forms.ClearableFileInput(
+            attrs={"accept": "image/jpeg,image/png,image/gif,image/webp,video/mp4,video/webm"}
+        ),
+    )
     full_name = forms.CharField(required=False, max_length=150, label="Nama lengkap")
     phone_number = forms.CharField(required=False, max_length=32, label="Nomor telepon")
     address = forms.CharField(
@@ -91,6 +112,36 @@ class AccountForm(forms.ModelForm):
         if User.objects.exclude(pk=self.instance.pk).filter(email__iexact=email).exists():
             raise forms.ValidationError("Email sudah terdaftar.")
         return email
+
+    def clean_avatar(self):
+        uploaded = self.cleaned_data.get("avatar")
+        if not uploaded:
+            return uploaded
+        if uploaded.size > MAX_AVATAR_SIZE:
+            raise forms.ValidationError("Ukuran foto atau video profil maksimal 20 MB.")
+
+        extension = Path(uploaded.name).suffix.lower()
+        if extension in AVATAR_IMAGE_FORMATS:
+            try:
+                with Image.open(uploaded) as image:
+                    if image.format not in AVATAR_IMAGE_FORMATS[extension]:
+                        raise forms.ValidationError("Format file foto tidak sesuai.")
+                    image.verify()
+            except (UnidentifiedImageError, OSError, Image.DecompressionBombError) as error:
+                raise forms.ValidationError("File foto tidak valid.") from error
+            uploaded.seek(0)
+        elif extension in AVATAR_VIDEO_EXTENSIONS:
+            header = uploaded.read(12)
+            uploaded.seek(0)
+            is_mp4 = extension == ".mp4" and header[4:8] == b"ftyp"
+            is_webm = extension == ".webm" and header.startswith(b"\x1a\x45\xdf\xa3")
+            if not (is_mp4 or is_webm):
+                raise forms.ValidationError("File video MP4 atau WebM tidak valid.")
+        else:
+            raise forms.ValidationError(
+                "Gunakan foto JPG, PNG, GIF, WebP atau video MP4, WebM."
+            )
+        return uploaded
 
     def save(self, commit=True):
         user = super().save(commit=commit)

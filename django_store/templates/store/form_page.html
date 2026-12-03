@@ -4,7 +4,11 @@
   {% if title == "Pengaturan akun" %}
     <div class="profile-photo">
       {% if profile.avatar %}
-        <img src="{{ profile.avatar.url }}" alt="Foto profil {{ request.user.username }}">
+        {% if profile_avatar_is_video %}
+          <video src="{{ profile.avatar.url }}" width="120" height="120" autoplay loop muted playsinline aria-label="Video profil {{ request.user.username }}"></video>
+        {% else %}
+          <img src="{{ profile.avatar.url }}" alt="Foto profil {{ request.user.username }}">
+        {% endif %}
       {% else %}
         <div class="profile-photo-placeholder" aria-label="Belum ada foto profil">FR</div>
       {% endif %}

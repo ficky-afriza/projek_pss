@@ -129,7 +129,7 @@ class AccountProfile(models.Model):
     user = models.OneToOneField(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="store_profile"
     )
-    avatar = models.ImageField(upload_to="profiles/", blank=True)
+    avatar = models.FileField(upload_to="profiles/", blank=True)
     full_name = models.CharField(max_length=150, blank=True, verbose_name="Nama lengkap")
     phone_number = models.CharField(max_length=32, blank=True, verbose_name="Nomor telepon")
     address = models.TextField(blank=True, verbose_name="Alamat")

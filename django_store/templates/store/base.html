@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Toko FR{% endblock %}</title>
-  <link rel="stylesheet" href="{% static 'store/store.css' %}?v=20261127-recaptcha-layout">
+  <link rel="stylesheet" href="{% static 'store/store.css' %}?v=20261203-profile-video">
 </head>
 <body>
   <header class="topbar">
@@ -29,7 +29,11 @@
           <div class="account-control">
             <a class="account-nav" href="{% url 'account' %}">
               {% if profile_avatar %}
-                <img src="{{ profile_avatar }}" alt="">
+                {% if profile_avatar_is_video %}
+                  <video src="{{ profile_avatar }}" width="34" height="34" autoplay loop muted playsinline aria-hidden="true"></video>
+                {% else %}
+                  <img src="{{ profile_avatar }}" alt="">
+                {% endif %}
               {% else %}
                 <span class="account-nav-placeholder">{{ user.username|first|upper }}</span>
               {% endif %}
