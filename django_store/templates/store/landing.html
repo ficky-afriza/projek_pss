@@ -1,0 +1,48 @@
+{% extends "store/base.html" %}
+{% load static %}
+{% block title %}Selamat datang | Toko FR{% endblock %}
+{% block content %}
+<section class="landing-hero">
+  <div class="landing-copy">
+    <p class="landing-eyebrow">SELAMAT DATANG DI TOKO FR</p>
+    <h1>Belanja pilihanmu dengan lebih mudah.</h1>
+    <p class="landing-description">Temukan produk pilihan, nikmati proses belanja yang nyaman, dan pantau pesananmu dalam satu tempat.</p>
+    <div class="landing-actions">
+      <a class="button" href="{% url 'login' %}">Masuk untuk mulai belanja</a>
+      <a class="landing-register" href="{% url 'register' %}">Belum punya akun? Daftar</a>
+    </div>
+  </div>
+  <div class="landing-brand-panel">
+    <img src="{% static 'store/logo-fr.png' %}" alt="Logo Toko FR">
+    <p>Temukan yang kamu cari.</p>
+  </div>
+</section>
+<section class="landing-products" aria-labelledby="landing-products-title">
+  <div class="landing-products-heading">
+    <div>
+      <p class="landing-eyebrow">PILIHAN TOKO FR</p>
+      <h2 id="landing-products-title">Preview produk</h2>
+    </div>
+    <a href="{% url 'login' %}">Masuk untuk melihat semua produk <span aria-hidden="true">→</span></a>
+  </div>
+  <div class="landing-product-grid">
+    {% for product in preview_products %}
+    <a class="landing-product-card" href="{% url 'product_detail' product.id %}">
+      {% if product.image %}
+      <img class="landing-product-image" src="{{ product.image.url }}" alt="{{ product.name }}">
+      {% else %}
+      <div class="landing-product-placeholder">Foto produk</div>
+      {% endif %}
+      <div class="landing-product-info">
+        {% if product.category %}<p class="landing-product-category">{{ product.category.name }}</p>{% endif %}
+        <h3>{{ product.name }}</h3>
+        {% if discount %}<p class="landing-product-original-price"><s>Rp{{ product.price|floatformat:0 }}</s></p>{% endif %}
+        <p class="landing-product-price">Rp{{ product.discounted_price|floatformat:0 }}</p>
+      </div>
+    </a>
+    {% empty %}
+    <p class="landing-product-empty">Belum ada produk yang tersedia.</p>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}

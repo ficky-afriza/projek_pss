@@ -1,5 +1,7 @@
 from decimal import Decimal
 
+from .models import AccountProfile
+
 
 def cart(request):
     items = request.session.get("cart", {})
@@ -8,4 +10,13 @@ def cart(request):
         * int(item["quantity"])
         for item in items.values()
     )
-    return {"cart_count": sum(int(item["quantity"]) for item in items.values()), "cart_total": total}
+    profile_avatar = ""
+    if request.user.is_authenticated:
+        profile = AccountProfile.objects.filter(user=request.user).only("avatar").first()
+        if profile and profile.avatar:
+            profile_avatar = profile.avatar.url
+    return {
+        "cart_count": sum(int(item["quantity"]) for item in items.values()),
+        "cart_total": total,
+        "profile_avatar": profile_avatar,
+    }

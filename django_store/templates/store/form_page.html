@@ -1,7 +1,17 @@
 {% extends "store/base.html" %}
 {% block content %}
 <section class="form-card"><h1>{{ title }}</h1>
+  {% if title == "Pengaturan akun" %}
+    <div class="profile-photo">
+      {% if profile.avatar %}
+        <img src="{{ profile.avatar.url }}" alt="Foto profil {{ request.user.username }}">
+      {% else %}
+        <div class="profile-photo-placeholder" aria-label="Belum ada foto profil">FR</div>
+      {% endif %}
+    </div>
+  {% endif %}
   <form method="post" {% if multipart %}enctype="multipart/form-data"{% endif %}>{% csrf_token %}{{ form.as_p }}<button class="button">{% if title == "Daftar akun" %}Daftar{% else %}Simpan{% endif %}</button></form>
   {% if title == "Daftar akun" %}<p>Sudah punya akun? <a href="{% url 'login' %}">Masuk</a></p>{% endif %}
+  {% if title == "Pengaturan akun" %}<p class="account-security"><a class="button secondary" href="{% url 'password_change' %}">Ubah kata sandi</a></p>{% endif %}
 </section>
 {% endblock %}

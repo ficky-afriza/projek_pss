@@ -60,6 +60,19 @@ class ContactForm(forms.ModelForm):
 
 class AccountForm(forms.ModelForm):
     avatar = forms.ImageField(required=False, label="Foto profil")
+    full_name = forms.CharField(required=False, max_length=150, label="Nama lengkap")
+    phone_number = forms.CharField(required=False, max_length=32, label="Nomor telepon")
+    address = forms.CharField(
+        required=False,
+        label="Alamat",
+        widget=forms.Textarea(attrs={"rows": 3}),
+    )
+    city = forms.CharField(required=False, max_length=100, label="Kota")
+    birth_date = forms.DateField(
+        required=False,
+        label="Tanggal lahir",
+        widget=forms.DateInput(attrs={"type": "date"}),
+    )
 
     class Meta:
         model = User
@@ -81,8 +94,14 @@ class AccountForm(forms.ModelForm):
 
     def save(self, commit=True):
         user = super().save(commit=commit)
-        if commit and self.cleaned_data.get("avatar"):
+        if commit:
             profile, _ = AccountProfile.objects.get_or_create(user=user)
-            profile.avatar = self.cleaned_data["avatar"]
-            profile.save(update_fields=["avatar"])
+            profile.full_name = self.cleaned_data["full_name"]
+            profile.phone_number = self.cleaned_data["phone_number"]
+            profile.address = self.cleaned_data["address"]
+            profile.city = self.cleaned_data["city"]
+            profile.birth_date = self.cleaned_data["birth_date"]
+            if self.cleaned_data.get("avatar"):
+                profile.avatar = self.cleaned_data["avatar"]
+            profile.save()
         return user

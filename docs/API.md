@@ -6,9 +6,9 @@ Import [`postman/TokoFR.postman_collection.json`](postman/TokoFR.postman_collect
 
 ## Authentication
 
-`GET /api` requires the `X-API-Key` header. Set `API_KEY` in the server's ignored `.env` file. Requests with no configured key or an invalid key receive HTTP `401`.
+`GET /api` and `GET /api/produk/` require the `X-API-Key` header. Set `API_KEY` in the server's ignored `.env` file. Requests with no configured key or an invalid key receive HTTP `401`.
 
-`GET /api/transaksi` is for the admin dashboard and requires an authenticated admin session. Anonymous clients receive HTTP `401`; signed-in non-admin accounts receive HTTP `403`. The endpoint allows up to 10 requests per minute per IP.
+`GET /api/transaksi` is for the admin dashboard and requires an authenticated admin session. Anonymous clients receive HTTP `401`; signed-in non-admin accounts receive HTTP `403`. The endpoint allows up to 10 requests per minute per IP. API-key endpoints allow up to 30 requests per minute per IP.
 
 State-changing web actions use POST and the application enables CSRF verification.
 
@@ -36,6 +36,14 @@ The JSON response contains `results` and a `pagination` object (`page`, `perPage
 `GET /api/transaksi?page=1&perPage=10`
 
 Requires the current admin's session cookie. Supports `page`, `perPage`, `status`, and `username`; response contains `data` and `pagination`. This endpoint is rate-limited to 10 requests per minute per IP.
+
+### List products
+
+`GET /api/produk/`
+
+Headers: `X-API-Key: <API_KEY>`
+
+Returns a `data` array of products with `id`, `nama`, `harga`, `jumlah`, `category`, and `deskripsi`. This endpoint is rate-limited to 30 requests per minute per IP.
 
 ### Search shipping destinations
 

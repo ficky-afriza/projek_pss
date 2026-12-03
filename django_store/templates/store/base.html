@@ -5,25 +5,53 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Toko FR{% endblock %}</title>
-  <link rel="stylesheet" href="{% static 'store/store.css' %}">
+  <link rel="stylesheet" href="{% static 'store/store.css' %}?v=20261127-recaptcha-layout">
 </head>
 <body>
   <header class="topbar">
-    <a class="brand" href="{% url 'home' %}">Toko FR</a>
-    <nav>
-      <a href="{% url 'home' %}">Produk</a>
-      {% if user.is_authenticated %}
-        <a href="{% url 'cart' %}">Keranjang ({{ cart_count }})</a>
-        <a href="{% url 'order_history' %}">Pesanan</a>
-        <a href="{% url 'account' %}">Akun</a>
-        <a href="{% url 'contact' %}">Kontak</a>
-        {% if user.is_staff %}<a href="{% url 'admin_orders' %}">Konfirmasi pesanan</a>{% endif %}
-        <form class="inline" method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="link-button">Keluar</button></form>
-      {% else %}
-        <a href="{% url 'login' %}">Masuk</a>
-        <a href="{% url 'register' %}">Daftar</a>
-      {% endif %}
-    </nav>
+    <div class="topbar-inner">
+      <a class="brand" href="{% url 'home' %}" aria-label="Toko FR">
+        <img src="{% static 'store/logo-fr.png' %}" alt="Logo Toko FR">
+      </a>
+      <nav>
+        {% if request.resolver_match.url_name != "login" and request.resolver_match.url_name != "register" %}
+          {% if user.is_authenticated %}
+            <a href="{% url 'home' %}">Produk</a>
+          {% else %}
+            <a href="{% url 'home' %}">Beranda</a>
+          {% endif %}
+        {% endif %}
+        {% if user.is_authenticated %}
+          <a href="{% url 'cart' %}">Keranjang ({{ cart_count }})</a>
+          <a href="{% url 'order_history' %}">Pesanan</a>
+          <a href="{% url 'contact' %}">Kontak</a>
+          {% if user.is_staff %}<a href="{% url 'admin_orders' %}">Konfirmasi pesanan</a>{% endif %}
+          <div class="account-control">
+            <a class="account-nav" href="{% url 'account' %}">
+              {% if profile_avatar %}
+                <img src="{{ profile_avatar }}" alt="">
+              {% else %}
+                <span class="account-nav-placeholder">{{ user.username|first|upper }}</span>
+              {% endif %}
+              <span>Akun</span>
+            </a>
+            <details class="account-menu">
+              <summary aria-label="Buka menu Akun" title="Buka menu Akun">
+                <span class="account-menu-icon" aria-hidden="true"></span>
+              </summary>
+              <div class="account-menu-panel">
+                <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="link-button">Keluar</button></form>
+              </div>
+            </details>
+          </div>
+        {% else %}
+          {% if request.resolver_match.url_name != "login" and request.resolver_match.url_name != "register" %}
+            <a href="{% url 'login' %}">Masuk</a>
+            <a href="{% url 'register' %}">Daftar</a>
+          {% endif %}
+        {% endif %}
+      </nav>
+    </div>
   </header>
   <main class="container">
     {% for message in messages %}<div class="notice {{ message.tags }}">{{ message }}</div>{% endfor %}

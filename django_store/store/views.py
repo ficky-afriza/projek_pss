@@ -3,7 +3,7 @@ import json
 import logging
 import re
 from secrets import compare_digest
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError
 
@@ -18,6 +18,7 @@ from django.db import transaction
 from django.db.models import Q
 from django.http import HttpResponseForbidden, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
 
@@ -26,6 +27,10 @@ from .models import AccountProfile, Category, ContactMessage, Discount, Order, O
 
 
 logger = logging.getLogger(__name__)
+
+LOGIN_ATTEMPT_LIMIT = 3
+LOGIN_ATTEMPT_WINDOW_SECONDS = 5 * 60
+ADMIN_ORDERS_PER_PAGE = 4
 
 
 class ShippingProviderError(Exception):
@@ -42,7 +47,74 @@ def current_discount():
     return Discount.objects.filter(date=timezone.localdate()).first()
 
 
+def _verify_login_recaptcha(request, token):
+    if not settings.RECAPTCHA_SITE_KEY or not settings.RECAPTCHA_SECRET_KEY:
+        return False, "reCAPTCHA belum dikonfigurasi. Silakan hubungi admin."
+    if not token:
+        return False, "Centang kotak verifikasi reCAPTCHA sebelum masuk."
+
+    verification_request = Request(
+        "https://www.google.com/recaptcha/api/siteverify",
+        data=urlencode(
+            {"secret": settings.RECAPTCHA_SECRET_KEY, "response": token}
+        ).encode(),
+        headers={"Accept": "application/json"},
+        method="POST",
+    )
+    try:
+        with urlopen(verification_request, timeout=5) as response:
+            result = json.loads(response.read().decode("utf-8"))
+    except (HTTPError, OSError, ValueError):
+        logger.exception("Could not verify reCAPTCHA response")
+        return False, "Verifikasi reCAPTCHA tidak tersedia. Silakan coba lagi."
+
+    if not isinstance(result, dict) or not result.get("success"):
+        return False, "Verifikasi reCAPTCHA gagal. Silakan centang ulang."
+    response_host = result.get("hostname")
+    request_host = urlsplit(f"//{request.get_host()}").hostname
+    if (
+        not isinstance(response_host, str)
+        or not request_host
+        or response_host.lower() != request_host.lower()
+    ):
+        logger.warning("reCAPTCHA hostname did not match the request host")
+        return False, "Verifikasi reCAPTCHA gagal. Silakan muat ulang halaman."
+    return True, None
+
+
+def _render_login(request, error=None, username=""):
+    return render(
+        request,
+        "store/login.html",
+        {
+            "error": error,
+            "recaptcha_site_key": settings.RECAPTCHA_SITE_KEY,
+            "recaptcha_configured": bool(
+                settings.RECAPTCHA_SITE_KEY and settings.RECAPTCHA_SECRET_KEY
+            ),
+            "username_value": username,
+        },
+    )
+
+
 def home(request):
+    if not request.user.is_authenticated:
+        discount = current_discount()
+        preview_products = Product.objects.select_related("category").filter(
+            stock__gt=0
+        ).order_by("-created_at")[:3]
+        for product in preview_products:
+            product.discounted_price = (
+                max(product.price - discount.amount, Decimal("0"))
+                if discount
+                else product.price
+            )
+        return render(
+            request,
+            "store/landing.html",
+            {"preview_products": preview_products, "discount": discount},
+        )
+
     products = Product.objects.select_related("category").all()
     category_id = request.GET.get("category")
     if category_id and category_id.isdigit():
@@ -99,21 +171,43 @@ def register(request):
 def login_view(request):
     if request.user.is_authenticated:
         return redirect("home")
-    error = None
+
     if request.method == "POST":
         username = request.POST.get("username", "").strip()
-        user = authenticate(request, username=username, password=request.POST.get("password", ""))
-        if user is not None:
-            login(request, user)
-            return redirect("home")
-        error = "Username atau password salah."
-    return render(request, "store/login.html", {"error": error})
+        if _rate_limited(
+            request,
+            "login",
+            LOGIN_ATTEMPT_LIMIT,
+            timeout=LOGIN_ATTEMPT_WINDOW_SECONDS,
+        ):
+            error = (
+                "Batas percobaan masuk tercapai. Silakan coba lagi setelah beberapa "
+                "saat (maksimal 5 menit)."
+            )
+        else:
+            captcha_valid, error = _verify_login_recaptcha(
+                request, request.POST.get("g-recaptcha-response", "").strip()
+            )
+            if captcha_valid:
+                user = authenticate(
+                    request,
+                    username=username,
+                    password=request.POST.get("password", ""),
+                )
+                if user is None:
+                    error = "Username atau password salah."
+                else:
+                    cache.delete(_rate_limit_cache_key(request, "login"))
+                    login(request, user)
+                    return redirect("home")
+        return _render_login(request, error, username)
+    return _render_login(request)
 
 
 @require_POST
 def logout_view(request):
     logout(request)
-    return redirect("home")
+    return redirect("login")
 
 
 def _cart(request):
@@ -338,22 +432,82 @@ def order_history(request):
 def admin_orders(request):
     if not request.user.is_staff:
         return HttpResponseForbidden("Halaman ini hanya dapat diakses admin.")
-    orders = Order.objects.select_related("user").prefetch_related("items")
-    status = request.GET.get("status", "0")
+    orders = (
+        Order.objects.select_related("user", "user__store_profile")
+        .prefetch_related("items")
+    )
+    status = request.GET.get("status", "all")
     if status in {"0", "1", "2"}:
         orders = orders.filter(status=int(status))
     else:
         status = "all"
+    orders = Paginator(
+        orders.order_by("-created_at", "-pk"), ADMIN_ORDERS_PER_PAGE
+    ).get_page(
+        request.GET.get("page")
+    )
     return render(
         request,
         "store/admin_orders.html",
         {
             "orders": orders,
             "selected_status": status,
+            "total_orders": Order.objects.count(),
             "waiting_count": Order.objects.filter(status=Order.Status.WAITING).count(),
             "paid_count": Order.objects.filter(status=Order.Status.PAID).count(),
             "rejected_count": Order.objects.filter(status=Order.Status.REJECTED).count(),
+            "latest_order_id": (
+                Order.objects.order_by("-pk").values_list("pk", flat=True).first() or 0
+            ),
         },
+    )
+
+
+@login_required
+@require_GET
+def admin_order_updates(request):
+    if not request.user.is_staff:
+        return HttpResponseForbidden("Halaman ini hanya dapat diakses admin.")
+    try:
+        after_id = int(request.GET.get("after", "0"))
+    except (TypeError, ValueError):
+        return JsonResponse({"error": "Nomor pesanan tidak valid."}, status=400)
+    if after_id < 0:
+        return JsonResponse({"error": "Nomor pesanan tidak valid."}, status=400)
+
+    new_orders = list(
+        Order.objects.filter(pk__gt=after_id)
+        .select_related("user")
+        .prefetch_related("items")
+        .order_by("pk")[:20]
+    )
+    latest_order_id = (
+        new_orders[-1].pk
+        if new_orders
+        else Order.objects.order_by("-pk").values_list("pk", flat=True).first()
+        or after_id
+    )
+    return JsonResponse(
+        {
+            "latest_id": latest_order_id,
+            "orders": [
+                {
+                    "id": order.pk,
+                    "username": order.user.username,
+                    "status": order.get_status_display(),
+                    "created_at": timezone.localtime(order.created_at).strftime(
+                        "%d %b %Y %H:%M"
+                    ),
+                    "total": str(order.total),
+                    "items": [
+                        {"name": item.product_name, "quantity": item.quantity}
+                        for item in order.items.all()
+                    ],
+                    "list_url": f"{reverse('admin_orders')}?status=0",
+                }
+                for order in new_orders
+            ],
+        }
     )
 
 
@@ -370,8 +524,8 @@ def update_order_payment(request, order_id, status):
         order = Order.objects.select_for_update().filter(pk=order_id).first()
         if order is None:
             messages.error(request, "Pesanan tidak ditemukan.")
-        elif order.status == Order.Status.PAID:
-            messages.error(request, "Pesanan ini sudah dikonfirmasi dibayar.")
+        elif order.status != Order.Status.WAITING:
+            messages.error(request, "Pesanan ini sudah diproses.")
         elif status == Order.Status.PAID and not order.payment_proof:
             messages.error(request, "Periksa bukti pembayaran sebelum mengonfirmasi pesanan.")
         else:
@@ -381,7 +535,7 @@ def update_order_payment(request, order_id, status):
                 messages.success(request, f"Pembayaran pesanan #{order.pk} berhasil dikonfirmasi.")
             else:
                 messages.success(request, f"Pesanan #{order.pk} ditolak.")
-    return redirect("admin_orders")
+    return redirect(f"{reverse('admin_orders')}?status=all#order-{order_id}")
 
 
 @login_required
@@ -391,7 +545,14 @@ def account(request):
         request.POST or None,
         request.FILES or None,
         instance=request.user,
-        initial={"avatar": profile.avatar},
+        initial={
+            "avatar": profile.avatar,
+            "full_name": profile.full_name,
+            "phone_number": profile.phone_number,
+            "address": profile.address,
+            "city": profile.city,
+            "birth_date": profile.birth_date,
+        },
     )
     if request.method == "POST" and form.is_valid():
         form.save()
@@ -400,7 +561,7 @@ def account(request):
     return render(
         request,
         "store/form_page.html",
-        {"form": form, "title": "Pengaturan akun", "multipart": True},
+        {"form": form, "title": "Pengaturan akun", "multipart": True, "profile": profile},
     )
 
 
@@ -683,13 +844,17 @@ def _api_key_authorized(request):
     )
 
 
-def _rate_limited(request, scope, limit):
-    key = f"rate:{scope}:{request.META.get('REMOTE_ADDR', 'unknown')}"
-    cache.add(key, 0, timeout=60)
+def _rate_limit_cache_key(request, scope):
+    return f"rate:{scope}:{request.META.get('REMOTE_ADDR', 'unknown')}"
+
+
+def _rate_limited(request, scope, limit, timeout=60):
+    key = _rate_limit_cache_key(request, scope)
+    cache.add(key, 0, timeout=timeout)
     try:
         count = cache.incr(key)
     except ValueError:
-        cache.set(key, 1, timeout=60)
+        cache.set(key, 1, timeout=timeout)
         count = 1
     return count > limit
 

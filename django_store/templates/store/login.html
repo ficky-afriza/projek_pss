@@ -1,8 +1,27 @@
 {% extends "store/base.html" %}
 {% block title %}Masuk | Toko FR{% endblock %}
 {% block content %}
-<section class="form-card"><h1>Masuk</h1>{% if error %}<div class="notice error">{{ error }}</div>{% endif %}
-  <form method="post">{% csrf_token %}<label>Username<input name="username" autocomplete="username" required></label><label>Password<input type="password" name="password" autocomplete="current-password" required></label><button class="button">Masuk</button></form>
-  <p>Belum punya akun? <a href="{% url 'register' %}">Daftar</a></p>
+<section class="form-card auth-card">
+  <h1>Masuk</h1>
+  {% if error %}<div class="notice error">{{ error }}</div>{% endif %}
+  <form method="post" class="auth-form">{% csrf_token %}
+    <label>
+      <span>Username</span>
+      <input name="username" autocomplete="username" value="{{ username_value }}" required>
+    </label>
+    <label>
+      <span>Password</span>
+      <input type="password" name="password" autocomplete="current-password" required>
+    </label>
+    {% if recaptcha_configured %}
+      <div class="login-recaptcha"><div class="g-recaptcha" data-sitekey="{{ recaptcha_site_key }}"></div></div>
+    {% else %}
+      <p class="notice error">Google reCAPTCHA belum dikonfigurasi. Admin perlu mengatur Site Key dan Secret Key.</p>
+    {% endif %}
+    <button class="button" type="submit" {% if not recaptcha_configured %}disabled{% endif %}>Masuk</button>
+  </form>
+  <p class="auth-link">Belum punya akun? <a href="{% url 'register' %}">Daftar</a></p>
+  <p class="auth-link"><a href="{% url 'password_reset' %}">Lupa kata sandi?</a></p>
 </section>
+{% if recaptcha_configured %}<script src="https://www.google.com/recaptcha/api.js" async defer></script>{% endif %}
 {% endblock %}

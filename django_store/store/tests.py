@@ -1,20 +1,29 @@
+from io import BytesIO
+from tempfile import TemporaryDirectory
 from decimal import Decimal
 from unittest.mock import patch
 
+from PIL import Image
 from django.contrib.auth.models import User
+from django.core.cache import cache
+from django.core import mail
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
-from .models import Category, Discount, Order, OrderItem, Product
+from .models import AccountProfile, Category, Discount, Order, OrderItem, Product
 from .views import ShippingProviderError
 
 
 @override_settings(COST_API_KEY="")
 class StoreFlowTests(TestCase):
     def setUp(self):
+        cache.clear()
         self.user = User.objects.create_user(
-            username="pembeli", password="KataSandiAman123!"
+            username="pembeli",
+            password="KataSandiAman123!",
+            email="pembeli@example.com",
         )
         self.category = Category.objects.create(name="Pakaian")
         self.product = Product.objects.create(
@@ -22,10 +31,34 @@ class StoreFlowTests(TestCase):
         )
 
     def test_catalog_filters_by_category(self):
+        self.client.force_login(self.user)
         response = self.client.get(reverse("home"), {"category": self.category.pk})
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Kaos")
+
+    def test_guest_sees_landing_page_before_login(self):
+        response = self.client.get(reverse("home"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Belanja pilihanmu dengan lebih mudah.")
+        self.assertContains(response, "Masuk untuk mulai belanja")
+        self.assertContains(response, "Daftar")
+        self.assertContains(response, "Preview produk")
+        self.assertContains(response, "Kaos")
+        self.assertContains(
+            response, reverse("product_detail", args=(self.product.pk,))
+        )
+
+    def test_api_documentation_page_is_public_and_docs_path_resolves(self):
+        response = self.client.get("/docs")
+
+        self.assertRedirects(response, reverse("api_docs"), status_code=301)
+        docs_response = self.client.get(reverse("api_docs"))
+        self.assertEqual(docs_response.status_code, 200)
+        self.assertContains(docs_response, "Dokumentasi API")
+        self.assertContains(docs_response, "/api/produk/")
+        self.assertContains(docs_response, "X-API-Key")
 
     def test_registration_creates_and_logs_in_new_user(self):
         response = self.client.post(
@@ -66,9 +99,275 @@ class StoreFlowTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Anda sudah masuk")
 
+    @patch("store.views._verify_login_recaptcha", return_value=(True, None))
+    def test_login_is_limited_after_three_failed_attempts(self, verify_recaptcha):
+        login_url = reverse("login")
+        for _ in range(3):
+            response = self.client.post(
+                login_url,
+                {
+                    "username": "pembeli",
+                    "password": "salah",
+                    "g-recaptcha-response": "test-token",
+                },
+            )
+            self.assertContains(response, "Username atau password salah.")
+
+        response = self.client.post(
+            login_url,
+            {
+                "username": "pembeli",
+                "password": "salah",
+                "g-recaptcha-response": "test-token",
+            },
+        )
+
+        self.assertContains(response, "Batas percobaan masuk tercapai.")
+        self.assertFalse(response.wsgi_request.user.is_authenticated)
+
+    @patch("store.views._verify_login_recaptcha", return_value=(True, None))
+    def test_successful_login_resets_failed_attempts(self, verify_recaptcha):
+        self.user.set_password("PasswordAman!123")
+        self.user.save(update_fields=["password"])
+        login_url = reverse("login")
+        for _ in range(2):
+            response = self.client.post(
+                login_url,
+                {
+                    "username": "pembeli",
+                    "password": "salah",
+                    "g-recaptcha-response": "test-token",
+                },
+            )
+            self.assertContains(response, "Username atau password salah.")
+
+        response = self.client.post(
+            login_url,
+            {
+                "username": "pembeli",
+                "password": "PasswordAman!123",
+                "g-recaptcha-response": "test-token",
+            },
+        )
+
+        self.assertRedirects(response, reverse("home"))
+        self.assertTrue(response.wsgi_request.user.is_authenticated)
+
+    @override_settings(
+        RECAPTCHA_SITE_KEY="site-test", RECAPTCHA_SECRET_KEY="secret-test"
+    )
+    def test_login_rejects_unchecked_recaptcha(self):
+        login_url = reverse("login")
+        page = self.client.get(login_url)
+
+        response = self.client.post(
+            login_url,
+            {
+                "username": "pembeli",
+                "password": "KataSandiAman123!",
+                "g-recaptcha-response": "",
+            },
+        )
+        self.assertContains(page, 'class="g-recaptcha"')
+        self.assertContains(page, 'data-sitekey="site-test"')
+        self.assertContains(response, "Centang kotak verifikasi reCAPTCHA")
+        self.assertFalse(response.wsgi_request.user.is_authenticated)
+        self.assertEqual(len(mail.outbox), 0)
+
+    @override_settings(RECAPTCHA_SITE_KEY="", RECAPTCHA_SECRET_KEY="")
+    def test_login_disables_recaptcha_when_keys_are_not_configured(self):
+        login_url = reverse("login")
+        page = self.client.get(login_url)
+        self.assertContains(page, "Google reCAPTCHA belum dikonfigurasi.")
+        self.assertContains(page, '<button class="button" type="submit" disabled>')
+
+        response = self.client.post(
+            login_url,
+            {
+                "username": "pembeli",
+                "password": "KataSandiAman123!",
+                "g-recaptcha-response": "fake-token",
+            },
+        )
+
+        self.assertContains(response, "reCAPTCHA belum dikonfigurasi.")
+        self.assertFalse(response.wsgi_request.user.is_authenticated)
+
+    @override_settings(
+        RECAPTCHA_SITE_KEY="site-test", RECAPTCHA_SECRET_KEY="secret-test"
+    )
+    @patch("store.views.urlopen")
+    def test_login_verifies_recaptcha_server_side(self, urlopen_mock):
+        response_body = urlopen_mock.return_value.__enter__.return_value
+        response_body.read.return_value = (
+            b'{"success": true, "hostname": "testserver"}'
+        )
+
+        response = self.client.post(
+            reverse("login"),
+            {
+                "username": "pembeli",
+                "password": "KataSandiAman123!",
+                "g-recaptcha-response": "valid-test-token",
+            },
+        )
+
+        self.assertRedirects(response, reverse("home"))
+        self.assertTrue(response.wsgi_request.user.is_authenticated)
+        request = urlopen_mock.call_args.args[0]
+        self.assertEqual(
+            request.data,
+            b"secret=secret-test&response=valid-test-token",
+        )
+
+    @override_settings(
+        RECAPTCHA_SITE_KEY="site-test", RECAPTCHA_SECRET_KEY="secret-test"
+    )
+    @patch("store.views.urlopen")
+    def test_login_rejects_recaptcha_token_google_does_not_accept(self, urlopen_mock):
+        response_body = urlopen_mock.return_value.__enter__.return_value
+        response_body.read.return_value = b'{"success": false}'
+
+        response = self.client.post(
+            reverse("login"),
+            {
+                "username": "pembeli",
+                "password": "KataSandiAman123!",
+                "g-recaptcha-response": "invalid-test-token",
+            },
+        )
+
+        self.assertContains(response, "Verifikasi reCAPTCHA gagal.")
+        self.assertFalse(response.wsgi_request.user.is_authenticated)
+
+    @patch("store.views._verify_login_recaptcha", return_value=(True, None))
+    def test_login_does_not_require_an_email(self, verify_recaptcha):
+        self.user.email = ""
+        self.user.save(update_fields=["email"])
+
+        response = self.client.post(
+            reverse("login"),
+            {
+                "username": "pembeli",
+                "password": "KataSandiAman123!",
+                "g-recaptcha-response": "test-token",
+            },
+        )
+
+        self.assertRedirects(response, reverse("home"))
+        self.assertTrue(response.wsgi_request.user.is_authenticated)
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_password_reset_sends_email_and_accepts_new_password(self):
+        self.user.email = "pembeli@example.com"
+        self.user.save(update_fields=["email"])
+
+        response = self.client.post(
+            reverse("password_reset"), {"email": self.user.email}
+        )
+
+        self.assertRedirects(response, reverse("password_reset_done"))
+        self.assertEqual(len(mail.outbox), 1)
+        reset_url = mail.outbox[0].body.splitlines()[5]
+        reset_response = self.client.get(reset_url, follow=True)
+        self.assertContains(reset_response, "Buat kata sandi baru")
+
+        self.client.post(
+            reset_response.request["PATH_INFO"],
+            {
+                "new_password1": "KataSandiBaru!987",
+                "new_password2": "KataSandiBaru!987",
+            },
+        )
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password("KataSandiBaru!987"))
+
+    def test_password_reset_response_does_not_disclose_unknown_email(self):
+        response = self.client.post(
+            reverse("password_reset"), {"email": "tidakada@example.com"}
+        )
+
+        self.assertRedirects(response, reverse("password_reset_done"))
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_password_change_requires_login_and_updates_password(self):
+        response = self.client.get(reverse("password_change"))
+        self.assertRedirects(
+            response, f"{reverse('login')}?next={reverse('password_change')}"
+        )
+
+        self.client.force_login(self.user)
+        response = self.client.post(
+            reverse("password_change"),
+            {
+                "old_password": "KataSandiAman123!",
+                "new_password1": "KataSandiBaru!987",
+                "new_password2": "KataSandiBaru!987",
+            },
+        )
+
+        self.assertRedirects(response, reverse("password_change_done"))
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password("KataSandiBaru!987"))
+
+    def test_account_saves_extended_profile_fields(self):
+        self.client.force_login(self.user)
+        response = self.client.get(reverse("account"))
+        self.assertContains(response, "Belum ada foto profil")
+        self.assertContains(response, 'class="account-control"')
+        self.assertContains(response, 'class="account-menu"')
+        self.assertContains(response, "Keranjang (0)")
+        html = response.content.decode()
+        menu_panel = html.split('<div class="account-menu-panel">', 1)[1].split("</div>", 1)[0]
+        self.assertIn("Keluar", menu_panel)
+        self.assertEqual(html.count(">Keluar</button>"), 1)
+        self.assertNotIn("Keranjang", menu_panel)
+
+        response = self.client.post(
+            reverse("account"),
+            {
+                "username": "pembeli",
+                "email": "pembeli@example.com",
+                "full_name": "Pembeli Toko",
+                "phone_number": "+62 812 3456 7890",
+                "address": "Jalan Melati No. 10",
+                "city": "Bandung",
+                "birth_date": "1998-06-15",
+            },
+        )
+
+        self.assertRedirects(response, reverse("account"))
+        profile = AccountProfile.objects.get(user=self.user)
+        self.assertEqual(profile.full_name, "Pembeli Toko")
+        self.assertEqual(profile.phone_number, "+62 812 3456 7890")
+        self.assertEqual(profile.address, "Jalan Melati No. 10")
+        self.assertEqual(profile.city, "Bandung")
+        self.assertEqual(profile.birth_date.isoformat(), "1998-06-15")
+
+    def test_account_displays_uploaded_profile_photo(self):
+        image_buffer = BytesIO()
+        Image.new("RGB", (4, 4), color="gold").save(image_buffer, format="PNG")
+        upload = SimpleUploadedFile("avatar.png", image_buffer.getvalue(), "image/png")
+        self.client.force_login(self.user)
+
+        with TemporaryDirectory() as media_root, override_settings(MEDIA_ROOT=media_root):
+            self.client.post(
+                reverse("account"),
+                {
+                    "username": "pembeli",
+                    "email": "",
+                    "avatar": upload,
+                },
+            )
+            response = self.client.get(reverse("account"))
+
+        self.assertContains(response, '<img src="/media/profiles/avatar.png"')
+
     def test_admin_order_page_is_staff_only(self):
         self.client.force_login(self.user)
         response = self.client.get(reverse("admin_orders"))
+        self.assertEqual(response.status_code, 403)
+        response = self.client.get(reverse("admin_order_updates"))
         self.assertEqual(response.status_code, 403)
 
         admin_user = User.objects.create_superuser(
@@ -79,6 +378,120 @@ class StoreFlowTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Konfirmasi pesanan")
+        self.assertEqual(
+            self.client.get(reverse("admin_order_updates")).status_code, 200
+        )
+
+    def test_admin_order_updates_only_return_orders_after_cursor(self):
+        admin_user = User.objects.create_superuser(
+            username="adminuser", email="admin@example.com", password="AdminPassword123!"
+        )
+        earlier_order = Order.objects.create(
+            user=self.user, total=Decimal("50000"), address="Alamat lama"
+        )
+        new_order = Order.objects.create(
+            user=self.user, total=Decimal("100000"), address="Alamat baru"
+        )
+        OrderItem.objects.create(
+            order=new_order,
+            product=self.product,
+            product_name="Kaos",
+            quantity=2,
+            unit_price=Decimal("50000"),
+            subtotal=Decimal("100000"),
+        )
+        self.client.force_login(admin_user)
+
+        response = self.client.get(
+            reverse("admin_order_updates"), {"after": earlier_order.pk}
+        )
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(payload["latest_id"], new_order.pk)
+        self.assertEqual([order["id"] for order in payload["orders"]], [new_order.pk])
+        self.assertEqual(payload["orders"][0]["items"][0]["name"], "Kaos")
+
+    def test_admin_order_dashboard_paginates_and_preserves_status_filter(self):
+        admin_user = User.objects.create_superuser(
+            username="adminuser", email="admin@example.com", password="AdminPassword123!"
+        )
+        for index in range(11):
+            Order.objects.create(
+                user=self.user,
+                total=Decimal("50000"),
+                address=f"Alamat {index}",
+                status=Order.Status.WAITING,
+            )
+        Order.objects.create(
+            user=self.user,
+            total=Decimal("50000"),
+            address="Alamat dibayar",
+            status=Order.Status.PAID,
+        )
+        self.client.force_login(admin_user)
+
+        all_orders = self.client.get(reverse("admin_orders"))
+        self.assertEqual(all_orders.context["orders"].paginator.count, 12)
+        self.assertEqual(all_orders.context["selected_status"], "all")
+        self.assertEqual(all_orders.context["total_orders"], 12)
+        self.assertContains(all_orders, "Semua pesanan")
+        self.assertContains(all_orders, "Rincian barang")
+        self.assertContains(all_orders, "Pelanggan &amp; alamat")
+        self.assertContains(all_orders, "Halaman 1 dari 3")
+        self.assertContains(all_orders, "?status=all&amp;page=2")
+
+        first_page = self.client.get(reverse("admin_orders"), {"status": "0"})
+        self.assertEqual(first_page.context["orders"].paginator.count, 11)
+        self.assertEqual(len(first_page.context["orders"]), 4)
+        self.assertContains(first_page, "Halaman 1 dari 3")
+        self.assertContains(first_page, "?status=0&amp;page=2")
+
+        second_page = self.client.get(
+            reverse("admin_orders"), {"status": "0", "page": "2"}
+        )
+        self.assertEqual(len(second_page.context["orders"]), 4)
+        self.assertEqual(second_page.context["selected_status"], "0")
+        self.assertContains(second_page, "Halaman 2 dari 3")
+
+    def test_admin_order_dashboard_shows_customer_and_item_details(self):
+        admin_user = User.objects.create_superuser(
+            username="adminuser", email="admin@example.com", password="AdminPassword123!"
+        )
+        AccountProfile.objects.create(
+            user=self.user,
+            full_name="Nama Pembeli",
+            phone_number="08123456789",
+            address="Alamat profil",
+            city="Bandung",
+        )
+        order = Order.objects.create(
+            user=self.user,
+            total=Decimal("95000"),
+            shipping_fee=Decimal("5000"),
+            address="Alamat pengiriman",
+        )
+        OrderItem.objects.create(
+            order=order,
+            product=self.product,
+            product_name="Kaos",
+            quantity=2,
+            unit_price=Decimal("50000"),
+            discount_per_item=Decimal("5000"),
+            subtotal=Decimal("90000"),
+        )
+        self.client.force_login(admin_user)
+
+        response = self.client.get(reverse("admin_orders"))
+
+        self.assertContains(response, "Nama Pembeli")
+        self.assertContains(response, "pembeli@example.com")
+        self.assertContains(response, "08123456789")
+        self.assertContains(response, "Bandung")
+        self.assertContains(response, "Harga satuan")
+        self.assertContains(response, "Diskon/item")
+        self.assertContains(response, "Alamat pengiriman")
+        self.assertContains(response, "Terakhir diperbarui")
 
     def test_admin_can_confirm_order_after_payment_proof_is_uploaded(self):
         admin_user = User.objects.create_superuser(
@@ -101,7 +514,9 @@ class StoreFlowTests(TestCase):
         )
         order.refresh_from_db()
         self.assertEqual(order.status, Order.Status.WAITING)
-        self.assertRedirects(response, reverse("admin_orders"))
+        self.assertRedirects(
+            response, f"{reverse('admin_orders')}?status=all#order-{order.pk}"
+        )
 
         order.payment_proof = "payments/bukti-transfer.png"
         order.save(update_fields=["payment_proof"])
@@ -114,7 +529,34 @@ class StoreFlowTests(TestCase):
 
         order.refresh_from_db()
         self.assertEqual(order.status, Order.Status.PAID)
-        self.assertRedirects(response, reverse("admin_orders"))
+        self.assertRedirects(
+            response, f"{reverse('admin_orders')}?status=all#order-{order.pk}"
+        )
+
+    def test_admin_can_reject_order_once(self):
+        admin_user = User.objects.create_superuser(
+            username="adminuser", email="admin@example.com", password="AdminPassword123!"
+        )
+        order = Order.objects.create(
+            user=self.user,
+            total=Decimal("50000"),
+            address="Alamat contoh",
+            status=Order.Status.WAITING,
+        )
+        self.client.force_login(admin_user)
+
+        response = self.client.post(
+            reverse("update_order_payment", args=[order.pk, Order.Status.REJECTED])
+        )
+
+        order.refresh_from_db()
+        self.assertEqual(order.status, Order.Status.REJECTED)
+        self.assertRedirects(
+            response, f"{reverse('admin_orders')}?status=all#order-{order.pk}"
+        )
+        response = self.client.get(reverse("admin_orders"), {"status": "all"})
+        self.assertContains(response, "Pesanan sudah ditolak")
+        self.assertNotContains(response, "Tolak pesanan")
 
     def test_cart_requires_login_and_adds_item(self):
         response = self.client.post(reverse("cart_add", args=[self.product.pk]))

@@ -17,20 +17,32 @@ Versi Python aplikasi tersedia di folder [`django_store`](./django_store). Aplik
 
 ## Menjalankan
 
-Python 3.10 atau lebih baru direkomendasikan.
+Python 3.10 atau lebih baru dan PowerShell diperlukan. Jalankan perintah berikut dari folder utama proyek (`toko-fr`):
 
 ```powershell
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install -r requirements-python.txt
+if (-not (Test-Path .venv\Scripts\python.exe)) { python -m venv .venv }
+.\.venv\Scripts\python.exe -m pip install -r requirements-python.txt
 if (-not (Test-Path .env)) { Copy-Item .env.example .env }
-cd django_store
-python manage.py migrate
-python manage.py createsuperuser
-python manage.py runserver
+.\.venv\Scripts\python.exe .\django_store\manage.py migrate
 ```
 
-Buka `http://127.0.0.1:8000`. Gunakan akun superuser untuk mengelola produk dan data melalui `http://127.0.0.1:8000/admin/`.
+Untuk menjalankan aplikasi, gunakan perintah ini dari folder utama proyek:
+
+```powershell
+.\.venv\Scripts\python.exe .\django_store\manage.py runserver
+```
+
+Buka `http://127.0.0.1:8000`. Biarkan terminal server tetap terbuka selama aplikasi digunakan; tekan `Ctrl+C` untuk menghentikannya. Perintah setup dan migrasi cukup dijalankan saat pertama kali atau setelah ada perubahan dependensi/migrasi.
+
+Login membatasi hingga 3 percobaan gagal dari alamat IP yang sama dalam 5 menit. Setelah batas tercapai, tunggu jendela 5 menit berakhir sebelum mencoba lagi. Login yang berhasil menghapus hitungan percobaan dari alamat tersebut.
+
+Jika perlu membuat akun admin untuk mengelola produk dan data di `/admin/`, jalankan perintah ini dari folder utama proyek dan ikuti prompt-nya:
+
+```powershell
+.\.venv\Scripts\python.exe .\django_store\manage.py createsuperuser
+```
+
+Panel admin tersedia di `http://127.0.0.1:8000/admin/`.
 
 Database lokal menggunakan SQLite secara default. Untuk mengganti lokasinya, set variabel `DJANGO_DATABASE`. Ongkir checkout awal dikonfigurasi lewat `SHIPPING_FEE` (default `0`); endpoint lokasi dan estimasi ongkir memerlukan `COST_API_KEY`, dan API transaksi memerlukan `API_KEY`. Sebelum deployment, set `DJANGO_SECRET_KEY`, `DJANGO_DEBUG=false`, dan `DJANGO_ALLOWED_HOSTS`.
 
@@ -45,6 +57,7 @@ Versi Django memakai skema dan migrasi database baru. Menjalankan migrasi Django
 Tes dasar:
 
 ```powershell
-cd django_store
-python manage.py test
+.\.venv\Scripts\python.exe .\django_store\manage.py test store
 ```
+
+Tutorial proyek dalam format PDF tersedia di [`docs/Tutorial-Backend-TokoFR.pdf`](docs/Tutorial-Backend-TokoFR.pdf). Untuk membuat ulang, instal `docs/requirements-docs.txt` lalu jalankan `python docs/generate_tutorial.py` dari folder utama repositori.

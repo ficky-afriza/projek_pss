@@ -130,6 +130,11 @@ class AccountProfile(models.Model):
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="store_profile"
     )
     avatar = models.ImageField(upload_to="profiles/", blank=True)
+    full_name = models.CharField(max_length=150, blank=True, verbose_name="Nama lengkap")
+    phone_number = models.CharField(max_length=32, blank=True, verbose_name="Nomor telepon")
+    address = models.TextField(blank=True, verbose_name="Alamat")
+    city = models.CharField(max_length=100, blank=True, verbose_name="Kota")
+    birth_date = models.DateField(null=True, blank=True, verbose_name="Tanggal lahir")
 
     def __str__(self):
         return f"Profil {self.user.username}"

@@ -1,0 +1,54 @@
+{% extends "store/base.html" %}
+{% block title %}Dokumentasi API | Toko FR{% endblock %}
+{% block content %}
+<header class="docs-heading">
+  <p class="admin-eyebrow">TOKO FR · DEVELOPER</p>
+  <h1>Dokumentasi API</h1>
+  <p>Referensi endpoint untuk katalog produk, transaksi, dan layanan pengiriman.</p>
+  <code class="docs-base-url">Base URL: http://127.0.0.1:8000</code>
+</header>
+
+<section class="docs-panel">
+  <h2>Autentikasi</h2>
+  <p>Endpoint API tertentu memerlukan header <code>X-API-Key</code>. Atur kunci di file <code>.env</code> server melalui variabel <code>API_KEY</code>; jangan bagikan nilainya.</p>
+  <p><code>GET /api/transaksi</code> hanya dapat digunakan oleh admin yang sudah masuk. Semua endpoint di bawah menggunakan metode <code>GET</code>.</p>
+</section>
+
+<section class="docs-endpoints" aria-label="Daftar endpoint">
+  <article class="docs-endpoint">
+    <div class="docs-endpoint-title"><span class="docs-method">GET</span><code>/api/produk/</code></div>
+    <p>Menampilkan daftar produk, harga, stok, kategori, dan deskripsi. Memerlukan API key.</p>
+    <pre><code>curl -H "X-API-Key: &lt;API_KEY&gt;" http://127.0.0.1:8000/api/produk/</code></pre>
+  </article>
+  <article class="docs-endpoint">
+    <div class="docs-endpoint-title"><span class="docs-method">GET</span><code>/api</code></div>
+    <p>Daftar transaksi berpaginasi. Memerlukan API key.</p>
+    <pre><code>/api?page=1&amp;perPage=10&amp;status=0&amp;username=nama</code></pre>
+  </article>
+  <article class="docs-endpoint">
+    <div class="docs-endpoint-title"><span class="docs-method">GET</span><code>/api/transaksi</code></div>
+    <p>Data transaksi untuk dashboard admin. Memerlukan sesi admin yang aktif.</p>
+    <pre><code>/api/transaksi?page=1&amp;perPage=10&amp;status=1&amp;username=nama</code></pre>
+  </article>
+  <article class="docs-endpoint">
+    <div class="docs-endpoint-title"><span class="docs-method">GET</span><code>/get-location</code></div>
+    <p>Mencari tujuan pengiriman. Parameter wajib: <code>search</code>. Parameter <code>limit</code> opsional (1–50).</p>
+    <pre><code>/get-location?search=Jakarta&amp;limit=10</code></pre>
+  </article>
+  <article class="docs-endpoint">
+    <div class="docs-endpoint-title"><span class="docs-method">GET</span><code>/get-cost</code></div>
+    <p>Menghitung ongkir. Parameter wajib: <code>destination</code>; tersedia juga <code>origin</code>, <code>weight</code> (gram), dan <code>courier</code>.</p>
+    <pre><code>/get-cost?origin=64999&amp;destination=12345&amp;weight=1000&amp;courier=jne</code></pre>
+  </article>
+</section>
+
+<section class="docs-panel docs-notes">
+  <h2>Catatan</h2>
+  <ul>
+    <li>Respons API menggunakan format JSON.</li>
+    <li>Permintaan tanpa autentikasi yang benar dapat menerima <code>401</code> atau <code>403</code>.</li>
+    <li>Endpoint pengiriman memerlukan <code>COST_API_KEY</code> yang hanya disimpan di server.</li>
+    <li>Dokumentasi lengkap dan koleksi Postman tersedia di folder <code>docs/</code> proyek.</li>
+  </ul>
+</section>
+{% endblock %}

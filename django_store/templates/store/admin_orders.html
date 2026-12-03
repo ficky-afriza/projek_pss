@@ -1,50 +1,141 @@
 {% extends "store/base.html" %}
+{% load static %}
 {% block title %}Konfirmasi pesanan | Toko FR{% endblock %}
 {% block content %}
+<aside
+  id="admin-order-notifications"
+  class="admin-order-notifications"
+  data-updates-url="{% url 'admin_order_updates' %}"
+  data-after-id="{{ latest_order_id }}"
+  aria-label="Notifikasi pesanan baru"
+  aria-live="polite"
+  hidden>
+  <div class="admin-order-notification-list"></div>
+</aside>
 <div class="admin-page-heading">
-  <div><h1>Konfirmasi pesanan</h1><p class="muted">Periksa bukti pembayaran sebelum mengonfirmasi pesanan.</p></div>
+  <div><p class="admin-eyebrow">TOKO FR · ADMIN</p><h1>Data Konfirmasi Pesanan</h1><p class="muted">Pantau pesanan, periksa pembayaran, dan perbarui statusnya.</p></div>
   <a class="button secondary" href="{% url 'admin:index' %}">Kelola produk & data</a>
 </div>
 <section class="admin-order-stats">
-  <a href="?status=0" class="admin-stat"><span>Menunggu</span><strong>{{ waiting_count }}</strong></a>
-  <a href="?status=1" class="admin-stat"><span>Dibayar</span><strong>{{ paid_count }}</strong></a>
-  <a href="?status=2" class="admin-stat"><span>Ditolak</span><strong>{{ rejected_count }}</strong></a>
+  <a href="?status=all" class="admin-stat {% if selected_status == 'all' %}is-selected{% endif %}"><span>Semua pesanan</span><strong>{{ total_orders }}</strong></a>
+  <a href="?status=0" class="admin-stat {% if selected_status == '0' %}is-selected{% endif %}"><span>Menunggu</span><strong>{{ waiting_count }}</strong></a>
+  <a href="?status=1" class="admin-stat {% if selected_status == '1' %}is-selected{% endif %}"><span>Dibayar</span><strong>{{ paid_count }}</strong></a>
+  <a href="?status=2" class="admin-stat {% if selected_status == '2' %}is-selected{% endif %}"><span>Ditolak</span><strong>{{ rejected_count }}</strong></a>
 </section>
 <form class="admin-filter" method="get">
-  <label for="status-filter">Filter pesanan</label>
-  <select id="status-filter" name="status">
-    <option value="0" {% if selected_status == "0" %}selected{% endif %}>Menunggu pembayaran</option>
-    <option value="1" {% if selected_status == "1" %}selected{% endif %}>Dibayar</option>
-    <option value="2" {% if selected_status == "2" %}selected{% endif %}>Ditolak</option>
-    <option value="all" {% if selected_status == "all" %}selected{% endif %}>Semua pesanan</option>
-  </select>
-  <button class="button secondary">Tampilkan</button>
+  <div class="admin-filter-fields">
+    <label for="status-filter">Status pesanan</label>
+    <select id="status-filter" name="status">
+      <option value="all" {% if selected_status == "all" %}selected{% endif %}>Semua status</option>
+      <option value="0" {% if selected_status == "0" %}selected{% endif %}>Menunggu pembayaran</option>
+      <option value="1" {% if selected_status == "1" %}selected{% endif %}>Dibayar</option>
+      <option value="2" {% if selected_status == "2" %}selected{% endif %}>Ditolak</option>
+    </select>
+    <button class="button">Terapkan filter</button>
+  </div>
+  <a class="button secondary admin-refresh" href="?status={{ selected_status }}">Muat ulang</a>
 </form>
-{% for order in orders %}
-<article class="order-card admin-order-card">
-  <div class="order-heading">
-    <h2>Pesanan #{{ order.id }} · {{ order.user.username }}</h2>
-    <span class="badge">{{ order.get_status_display }}</span>
+<section class="admin-orders-panel" aria-label="Daftar pesanan">
+  <div class="admin-orders-panel-heading">
+    <div><h2>Daftar pesanan</h2><p>Menampilkan {{ orders.start_index }}–{{ orders.end_index }} dari {{ orders.paginator.count }} pesanan</p></div>
+    <span class="admin-current-filter">{{ orders.paginator.count }} pesanan</span>
   </div>
-  <p>{{ order.created_at|date:"d M Y H:i" }} · {{ order.get_payment_method_display }}</p>
-  <p><strong>Alamat:</strong> {{ order.address }}</p>
-  <ul>{% for item in order.items.all %}<li>{{ item.product_name }} × {{ item.quantity }} — Rp{{ item.subtotal|floatformat:0 }}</li>{% endfor %}</ul>
-  <p><strong>Ongkir:</strong> Rp{{ order.shipping_fee|floatformat:0 }} · <strong>Total:</strong> Rp{{ order.total|floatformat:0 }}</p>
-  {% if order.payment_proof %}
-    <p><a class="button secondary" href="{{ order.payment_proof.url }}" target="_blank" rel="noopener">Lihat bukti pembayaran</a></p>
-  {% else %}
-    <p class="notice">Belum ada bukti pembayaran yang diunggah.</p>
-  {% endif %}
-  {% if order.status != 1 %}
-  <div class="admin-order-actions">
-    {% if order.payment_proof %}
-    <form method="post" action="{% url 'update_order_payment' order.id 1 %}">{% csrf_token %}<button class="button">Konfirmasi pembayaran</button></form>
+  <div class="table-wrap admin-orders-table-wrap">
+    <table class="admin-orders-table">
+      <thead>
+        <tr>
+          <th scope="col">Pesanan</th>
+          <th scope="col">Tanggal</th>
+          <th scope="col">Pelanggan &amp; alamat</th>
+          <th scope="col">Pembayaran</th>
+          <th scope="col">Rincian barang</th>
+          <th scope="col">Total</th>
+          <th scope="col">Status</th>
+          <th scope="col">Tindakan</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for order in orders %}
+        <tr id="order-{{ order.id }}" class="admin-order-row">
+          <td><strong class="admin-order-number">#{{ order.id }}</strong></td>
+          <td><time datetime="{{ order.created_at|date:'c' }}">{{ order.created_at|date:"d M Y" }}<span>{{ order.created_at|date:"H:i" }}</span></time></td>
+          <td>
+            <strong>{{ order.user.store_profile.full_name|default:order.user.username }}</strong>
+            <span class="admin-cell-secondary">@{{ order.user.username }}</span>
+            {% if order.user.email %}<a class="admin-customer-contact" href="mailto:{{ order.user.email }}">{{ order.user.email }}</a>{% endif %}
+            {% if order.user.store_profile.phone_number %}<a class="admin-customer-contact" href="tel:{{ order.user.store_profile.phone_number }}">{{ order.user.store_profile.phone_number }}</a>{% endif %}
+            {% if order.user.store_profile.city %}<span class="admin-cell-secondary">{{ order.user.store_profile.city }}</span>{% endif %}
+          </td>
+          <td><span class="admin-payment-method">{{ order.get_payment_method_display }}</span>
+            {% if order.payment_proof %}
+              <a class="admin-proof-link" href="{{ order.payment_proof.url }}" target="_blank" rel="noopener">Lihat bukti</a>
+            {% else %}
+              <span class="admin-cell-secondary">Bukti belum diunggah</span>
+            {% endif %}
+          </td>
+          <td>
+            <details class="admin-order-details">
+              <summary>{{ order.items.count }} barang · Lihat rincian</summary>
+              <div class="admin-order-detail-content">
+                <table class="admin-items-table">
+                  <thead><tr><th>Nama barang</th><th>Harga satuan</th><th>Diskon/item</th><th>Jumlah</th><th>Subtotal</th></tr></thead>
+                  <tbody>{% for item in order.items.all %}<tr><td>{{ item.product_name }}</td><td>Rp{{ item.unit_price|floatformat:0 }}</td><td>Rp{{ item.discount_per_item|floatformat:0 }}</td><td>{{ item.quantity }}</td><td>Rp{{ item.subtotal|floatformat:0 }}</td></tr>{% empty %}<tr><td colspan="5">Tidak ada rincian barang.</td></tr>{% endfor %}</tbody>
+                </table>
+                <dl class="admin-order-meta">
+                  <div><dt>Alamat pengiriman</dt><dd>{{ order.address }}</dd></div>
+                  {% if order.user.store_profile.address %}<div><dt>Alamat profil</dt><dd>{{ order.user.store_profile.address }}{% if order.user.store_profile.city %}, {{ order.user.store_profile.city }}{% endif %}</dd></div>{% endif %}
+                  <div><dt>Metode pembayaran</dt><dd>{{ order.get_payment_method_display }}</dd></div>
+                  <div><dt>Ongkir</dt><dd>Rp{{ order.shipping_fee|floatformat:0 }}</dd></div>
+                  <div><dt>Dibuat</dt><dd><time datetime="{{ order.created_at|date:'c' }}">{{ order.created_at|date:"d M Y, H:i" }}</time></dd></div>
+                  <div><dt>Terakhir diperbarui</dt><dd><time datetime="{{ order.updated_at|date:'c' }}">{{ order.updated_at|date:"d M Y, H:i" }}</time></dd></div>
+                </dl>
+              </div>
+            </details>
+          </td>
+          <td><strong class="admin-order-total">Rp{{ order.total|floatformat:0 }}</strong></td>
+          <td><span class="admin-status-badge status-{{ order.status }}">{{ order.get_status_display }}</span></td>
+          <td>
+            {% if order.status == 0 %}
+              <div class="admin-order-actions">
+                {% if order.payment_proof %}
+                <form method="post" action="{% url 'update_order_payment' order.id 1 %}">{% csrf_token %}<button class="button admin-action-confirm">Konfirmasi</button></form>
+                {% endif %}
+                <form method="post" action="{% url 'update_order_payment' order.id 2 %}">{% csrf_token %}<button class="button danger admin-action-reject">Tolak</button></form>
+              </div>
+              {% if not order.payment_proof %}<span class="admin-cell-secondary">Menunggu bukti pembayaran</span>{% endif %}
+            {% elif order.status == 2 %}
+              <span class="admin-cell-secondary">Pesanan sudah ditolak</span>
+            {% else %}
+              <span class="admin-cell-secondary">Sudah dikonfirmasi</span>
+            {% endif %}
+          </td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="8" class="admin-orders-empty">Belum ada pesanan pada filter ini.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+<nav class="admin-pagination" aria-label="Halaman pesanan">
+  <p>Menampilkan {{ orders.start_index }}–{{ orders.end_index }} dari {{ orders.paginator.count }} pesanan</p>
+  <div class="admin-pagination-links">
+    {% if orders.has_previous %}
+      <a href="?status={{ selected_status }}&amp;page=1">Awal</a>
+      <a href="?status={{ selected_status }}&amp;page={{ orders.previous_page_number }}">Sebelumnya</a>
+    {% else %}
+      <span class="is-disabled">Awal</span>
+      <span class="is-disabled">Sebelumnya</span>
     {% endif %}
-    <form method="post" action="{% url 'update_order_payment' order.id 2 %}">{% csrf_token %}<button class="button danger">Tolak pesanan</button></form>
+    <span>Halaman {{ orders.number }} dari {{ orders.paginator.num_pages }}</span>
+    {% if orders.has_next %}
+      <a href="?status={{ selected_status }}&amp;page={{ orders.next_page_number }}">Berikutnya</a>
+      <a href="?status={{ selected_status }}&amp;page={{ orders.paginator.num_pages }}">Akhir</a>
+    {% else %}
+      <span class="is-disabled">Berikutnya</span>
+      <span class="is-disabled">Akhir</span>
+    {% endif %}
   </div>
-  {% endif %}
-</article>
-{% empty %}
-<p>Belum ada pesanan pada filter ini.</p>
-{% endfor %}
+</nav>
+<script src="{% static 'store/admin_orders.js' %}?v=20261127-order-popup" defer></script>
 {% endblock %}
