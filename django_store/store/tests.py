@@ -386,7 +386,7 @@ class StoreFlowTests(TestCase):
                 {
                     "username": "pembeli",
                     "email": "",
-                    "avatar-clear": "on",
+                    "remove_avatar": "true",
                 },
             )
 
@@ -403,7 +403,10 @@ class StoreFlowTests(TestCase):
         self.assertContains(response, 'data-avatar-crop-input')
         self.assertContains(response, 'data-avatar-crop-dialog')
         self.assertContains(response, 'data-avatar-edit-toggle')
-        self.assertContains(response, 'data-avatar-select')
+        self.assertContains(response, 'data-avatar-menu')
+        self.assertContains(response, "Ambil foto")
+        self.assertContains(response, "Unggah foto")
+        self.assertContains(response, "Hapus foto")
         self.assertContains(response, 'class="profile-photo profile-photo-editable"')
         self.assertContains(response, "Atur posisi foto profil")
 

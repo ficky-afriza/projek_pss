@@ -77,13 +77,14 @@ class AccountForm(forms.ModelForm):
         required=False,
         label="Foto atau video profil",
         help_text="JPG, PNG, GIF, WebP, MP4, atau WebM; ukuran maksimal 20 MB.",
-        widget=forms.ClearableFileInput(
+        widget=forms.FileInput(
             attrs={
                 "accept": "image/jpeg,image/png,image/gif,image/webp,video/mp4,video/webm",
                 "data-avatar-crop-input": "",
             }
         ),
     )
+    remove_avatar = forms.BooleanField(required=False, widget=forms.HiddenInput())
     full_name = forms.CharField(required=False, max_length=150, label="Nama lengkap")
     phone_number = forms.CharField(required=False, max_length=32, label="Nomor telepon")
     address = forms.CharField(
@@ -118,7 +119,7 @@ class AccountForm(forms.ModelForm):
 
     def clean_avatar(self):
         uploaded = self.cleaned_data.get("avatar")
-        if not uploaded:
+        if not uploaded or not self.files.get(self.add_prefix("avatar")):
             return uploaded
         if uploaded.size > MAX_AVATAR_SIZE:
             raise forms.ValidationError("Ukuran foto atau video profil maksimal 20 MB.")
@@ -156,7 +157,7 @@ class AccountForm(forms.ModelForm):
             profile.city = self.cleaned_data["city"]
             profile.birth_date = self.cleaned_data["birth_date"]
             avatar = self.cleaned_data.get("avatar")
-            if avatar is False:
+            if self.cleaned_data.get("remove_avatar"):
                 profile.avatar.delete(save=False)
             elif avatar:
                 profile.avatar = avatar

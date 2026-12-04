@@ -2,8 +2,14 @@
   const input = document.querySelector("[data-avatar-crop-input]");
   const dialog = document.querySelector("[data-avatar-crop-dialog]");
   const avatarTrigger = document.querySelector("[data-avatar-edit-toggle]");
-  const selectButton = document.querySelector("[data-avatar-select]");
+  const avatarMenu = document.querySelector("[data-avatar-menu]");
+  const removeAvatarInput = document.querySelector('[name="remove_avatar"]');
+  const actionNote = document.querySelector("[data-avatar-action-note]");
   if (!input || !dialog) return;
+
+  const originalAccept = input.getAttribute("accept") || "";
+  const fileField = input.closest("p");
+  if (fileField) fileField.classList.add("avatar-file-control-hidden");
 
   const preview = dialog.querySelector("[data-avatar-crop-canvas]");
   const zoomControl = dialog.querySelector("[data-avatar-crop-zoom]");
@@ -30,13 +36,60 @@
     avatarTrigger.addEventListener("click", () => {
       const isEditing = avatarTrigger.getAttribute("aria-expanded") === "true";
       avatarTrigger.setAttribute("aria-expanded", String(!isEditing));
-      avatarTrigger.closest(".profile-photo-editable").classList.toggle("is-editing", !isEditing);
+      avatarMenu.hidden = isEditing;
+      avatarTrigger.closest(".profile-photo-editable").classList.toggle("is-menu-open", !isEditing);
     });
   }
 
-  if (selectButton) {
-    selectButton.addEventListener("click", () => input.click());
+  const closeAvatarMenu = () => {
+    if (!avatarMenu || !avatarTrigger) return;
+    avatarMenu.hidden = true;
+    avatarTrigger.setAttribute("aria-expanded", "false");
+    avatarTrigger.closest(".profile-photo-editable").classList.remove("is-menu-open");
+  };
+
+  const openFilePicker = (useCamera) => {
+    if (removeAvatarInput) removeAvatarInput.value = "";
+    if (useCamera) {
+      input.setAttribute("accept", "image/jpeg,image/png,image/webp");
+      input.setAttribute("capture", "user");
+    } else {
+      input.setAttribute("accept", originalAccept);
+      input.removeAttribute("capture");
+    }
+    closeAvatarMenu();
+    input.click();
+  };
+
+  if (avatarMenu) {
+    avatarMenu.addEventListener("click", (event) => {
+      const actionButton = event.target.closest("[data-avatar-action]");
+      if (!actionButton) return;
+
+      if (actionButton.dataset.avatarAction === "camera") {
+        openFilePicker(true);
+      } else if (actionButton.dataset.avatarAction === "upload") {
+        openFilePicker(false);
+      } else if (actionButton.dataset.avatarAction === "delete") {
+        if (removeAvatarInput) removeAvatarInput.value = "true";
+        input.value = "";
+        if (actionNote) {
+          actionNote.textContent = "Foto akan dihapus setelah Anda menekan Simpan.";
+        }
+        closeAvatarMenu();
+      }
+    });
   }
+
+  document.addEventListener("click", (event) => {
+    if (avatarMenu && !avatarMenu.contains(event.target) && !avatarTrigger.contains(event.target)) {
+      closeAvatarMenu();
+    }
+  });
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") closeAvatarMenu();
+  });
 
   const clampOffset = () => {
     const size = dimensions();
@@ -70,7 +123,12 @@
 
   input.addEventListener("change", () => {
     const file = input.files && input.files[0];
-    if (!file || !file.type.startsWith("image/")) return;
+    input.setAttribute("accept", originalAccept);
+    input.removeAttribute("capture");
+    if (!file) return;
+    if (removeAvatarInput) removeAvatarInput.value = "";
+    if (actionNote) actionNote.textContent = "";
+    if (!file.type.startsWith("image/")) return;
 
     releaseImage();
     objectUrl = URL.createObjectURL(file);
