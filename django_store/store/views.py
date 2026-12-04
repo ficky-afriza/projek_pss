@@ -591,6 +591,18 @@ def account(request):
 
 @login_required
 @require_POST
+def delete_account_avatar(request):
+    profile, _ = AccountProfile.objects.get_or_create(user=request.user)
+    if profile.avatar:
+        profile.avatar.delete(save=True)
+        messages.success(request, "Foto profil berhasil dihapus.")
+    else:
+        messages.info(request, "Tidak ada foto profil untuk dihapus.")
+    return redirect("account")
+
+
+@login_required
+@require_POST
 def upload_payment_proof(request, order_id):
     order = get_object_or_404(Order, pk=order_id, user=request.user)
     uploaded = request.FILES.get("payment_proof")

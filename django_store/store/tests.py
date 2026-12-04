@@ -370,7 +370,7 @@ class StoreFlowTests(TestCase):
 
         self.assertContains(response, '<img src="/media/profiles/avatar.png"')
 
-    def test_account_clear_avatar_removes_file_and_profile_reference(self):
+    def test_account_avatar_delete_removes_file_immediately(self):
         image_buffer = BytesIO()
         Image.new("RGB", (4, 4), color="gold").save(image_buffer, format="PNG")
         upload = SimpleUploadedFile("avatar.png", image_buffer.getvalue(), "image/png")
@@ -381,19 +381,19 @@ class StoreFlowTests(TestCase):
             profile.avatar.save("avatar.png", upload)
             avatar_name = profile.avatar.name
 
-            response = self.client.post(
-                reverse("account"),
-                {
-                    "username": "pembeli",
-                    "email": "",
-                    "remove_avatar": "true",
-                },
-            )
+            response = self.client.post(reverse("account_avatar_delete"))
 
             self.assertRedirects(response, reverse("account"))
             profile.refresh_from_db()
             self.assertFalse(profile.avatar)
             self.assertFalse(profile.avatar.storage.exists(avatar_name))
+
+    def test_account_avatar_delete_requires_post(self):
+        self.client.force_login(self.user)
+
+        response = self.client.get(reverse("account_avatar_delete"))
+
+        self.assertEqual(response.status_code, 405)
 
     def test_account_page_shows_photo_position_editor(self):
         self.client.force_login(self.user)
@@ -407,6 +407,7 @@ class StoreFlowTests(TestCase):
         self.assertContains(response, "Ambil foto")
         self.assertContains(response, "Unggah foto")
         self.assertContains(response, "Hapus foto")
+        self.assertContains(response, 'data-avatar-camera-dialog')
         self.assertContains(response, 'class="profile-photo profile-photo-editable"')
         self.assertContains(response, "Atur posisi foto profil")
 

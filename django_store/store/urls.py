@@ -72,6 +72,7 @@ urlpatterns = [
     path("keranjang/kosongkan/", views.cart_clear, name="cart_clear"),
     path("checkout/", views.checkout, name="checkout"),
     path("account/", views.account, name="account"),
+    path("account/avatar/delete/", views.delete_account_avatar, name="account_avatar_delete"),
     path("kelola-pesanan/", views.admin_orders, name="admin_orders"),
     path(
         "kelola-pesanan/pembaruan/",

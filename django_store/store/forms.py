@@ -84,7 +84,6 @@ class AccountForm(forms.ModelForm):
             }
         ),
     )
-    remove_avatar = forms.BooleanField(required=False, widget=forms.HiddenInput())
     full_name = forms.CharField(required=False, max_length=150, label="Nama lengkap")
     phone_number = forms.CharField(required=False, max_length=32, label="Nomor telepon")
     address = forms.CharField(
@@ -157,9 +156,7 @@ class AccountForm(forms.ModelForm):
             profile.city = self.cleaned_data["city"]
             profile.birth_date = self.cleaned_data["birth_date"]
             avatar = self.cleaned_data.get("avatar")
-            if self.cleaned_data.get("remove_avatar"):
-                profile.avatar.delete(save=False)
-            elif avatar:
+            if avatar:
                 profile.avatar = avatar
             profile.save()
         return user

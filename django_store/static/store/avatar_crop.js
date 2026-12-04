@@ -3,8 +3,13 @@
   const dialog = document.querySelector("[data-avatar-crop-dialog]");
   const avatarTrigger = document.querySelector("[data-avatar-edit-toggle]");
   const avatarMenu = document.querySelector("[data-avatar-menu]");
-  const removeAvatarInput = document.querySelector('[name="remove_avatar"]');
   const actionNote = document.querySelector("[data-avatar-action-note]");
+  const cameraDialog = document.querySelector("[data-avatar-camera-dialog]");
+  const cameraPreview = cameraDialog.querySelector("[data-avatar-camera-preview]");
+  const cameraNote = cameraDialog.querySelector("[data-avatar-camera-note]");
+  const cameraCapture = cameraDialog.querySelector("[data-avatar-camera-capture]");
+  const cameraCancel = cameraDialog.querySelector("[data-avatar-camera-cancel]");
+  const deleteAvatarForm = document.querySelector("[data-delete-avatar-form]");
   if (!input || !dialog) return;
 
   const originalAccept = input.getAttribute("accept") || "";
@@ -26,6 +31,7 @@
   let offsetY = 0;
   let zoom = 1;
   let dragStart = null;
+  let cameraStream = null;
 
   const dimensions = () => {
     const scale = Math.max(previewSize / imageWidth, previewSize / imageHeight) * zoom;
@@ -48,17 +54,50 @@
     avatarTrigger.closest(".profile-photo-editable").classList.remove("is-menu-open");
   };
 
-  const openFilePicker = (useCamera) => {
-    if (removeAvatarInput) removeAvatarInput.value = "";
-    if (useCamera) {
-      input.setAttribute("accept", "image/jpeg,image/png,image/webp");
-      input.setAttribute("capture", "user");
-    } else {
-      input.setAttribute("accept", originalAccept);
-      input.removeAttribute("capture");
-    }
+  const openFilePicker = () => {
+    input.setAttribute("accept", originalAccept);
+    input.removeAttribute("capture");
     closeAvatarMenu();
     input.click();
+  };
+
+  const stopCamera = () => {
+    if (cameraStream) {
+      cameraStream.getTracks().forEach((track) => track.stop());
+      cameraStream = null;
+    }
+    cameraPreview.srcObject = null;
+  };
+
+  const openCamera = async () => {
+    closeAvatarMenu();
+    actionNote.textContent = "";
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      actionNote.textContent = "Browser ini tidak mendukung kamera langsung. Pilih Unggah foto.";
+      return;
+    }
+
+    try {
+      cameraNote.textContent = "";
+      cameraStream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: "user" } },
+        audio: false,
+      });
+      cameraPreview.srcObject = cameraStream;
+      await cameraPreview.play();
+      cameraDialog.showModal();
+    } catch (error) {
+      stopCamera();
+      const cameraErrors = {
+        NotAllowedError: "Izin kamera ditolak. Izinkan akses kamera di browser lalu coba lagi.",
+        NotFoundError: "Kamera tidak ditemukan pada perangkat ini.",
+        NotReadableError: "Kamera sedang digunakan aplikasi lain.",
+      };
+      const message = cameraErrors[error.name]
+        || "Kamera tidak dapat dibuka. Periksa izin kamera atau pilih Unggah foto.";
+      cameraNote.textContent = message;
+      cameraDialog.showModal();
+    }
   };
 
   if (avatarMenu) {
@@ -67,19 +106,17 @@
       if (!actionButton) return;
 
       if (actionButton.dataset.avatarAction === "camera") {
-        openFilePicker(true);
+        openCamera();
       } else if (actionButton.dataset.avatarAction === "upload") {
-        openFilePicker(false);
-      } else if (actionButton.dataset.avatarAction === "delete") {
-        if (removeAvatarInput) removeAvatarInput.value = "true";
-        input.value = "";
-        if (actionNote) {
-          actionNote.textContent = "Foto akan dihapus setelah Anda menekan Simpan.";
-        }
-        closeAvatarMenu();
+        openFilePicker();
       }
     });
   }
+
+  deleteAvatarForm.addEventListener("submit", (event) => {
+    closeAvatarMenu();
+    if (!window.confirm("Hapus foto profil sekarang?")) event.preventDefault();
+  });
 
   document.addEventListener("click", (event) => {
     if (avatarMenu && !avatarMenu.contains(event.target) && !avatarTrigger.contains(event.target)) {
@@ -126,7 +163,6 @@
     input.setAttribute("accept", originalAccept);
     input.removeAttribute("capture");
     if (!file) return;
-    if (removeAvatarInput) removeAvatarInput.value = "";
     if (actionNote) actionNote.textContent = "";
     if (!file.type.startsWith("image/")) return;
 
@@ -187,6 +223,35 @@
   });
   preview.addEventListener("pointercancel", () => {
     dragStart = null;
+  });
+
+  cameraCancel.addEventListener("click", () => cameraDialog.close("cancel"));
+  cameraDialog.addEventListener("close", stopCamera);
+  cameraCapture.addEventListener("click", () => {
+    if (!cameraPreview.videoWidth || !cameraPreview.videoHeight) {
+      cameraNote.textContent = "Kamera belum siap. Tunggu sebentar lalu coba lagi.";
+      return;
+    }
+
+    cameraCapture.disabled = true;
+    const output = document.createElement("canvas");
+    output.width = cameraPreview.videoWidth;
+    output.height = cameraPreview.videoHeight;
+    output.getContext("2d").drawImage(cameraPreview, 0, 0);
+    output.toBlob((blob) => {
+      cameraCapture.disabled = false;
+      if (!blob) {
+        cameraNote.textContent = "Foto gagal diambil. Silakan coba lagi.";
+        return;
+      }
+
+      const transfer = new DataTransfer();
+      transfer.items.add(new File([blob], "camera-avatar.jpg", { type: "image/jpeg" }));
+      input.files = transfer.files;
+      stopCamera();
+      cameraDialog.close("captured");
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    }, "image/jpeg", 0.92);
   });
 
   cancelButton.addEventListener("click", () => dialog.close("cancel"));

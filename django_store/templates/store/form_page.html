@@ -42,13 +42,14 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h7l2 2h9v11H3z"></path></svg>
           Unggah foto
         </button>
-        <button type="button" role="menuitem" data-avatar-action="delete" {% if not profile.avatar %}disabled{% endif %}>
+        <button type="submit" form="delete-avatar-form" role="menuitem" data-avatar-action="delete" {% if not profile.avatar %}disabled{% endif %}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 14h10l1-14M9 7V4h6v3"></path></svg>
           Hapus foto
         </button>
       </div>
     </div>
     <p class="avatar-action-note" data-avatar-action-note role="status"></p>
+    <form id="delete-avatar-form" method="post" action="{% url 'account_avatar_delete' %}" data-delete-avatar-form hidden>{% csrf_token %}</form>
   {% endif %}
   <form method="post" {% if multipart %}enctype="multipart/form-data"{% endif %}>{% csrf_token %}{{ form.as_p }}
     {% if title == "Pengaturan akun" %}
@@ -67,7 +68,18 @@
           </div>
         </div>
       </dialog>
-      <script src="{% static 'store/avatar_crop.js' %}?v=20261204-avatar-menu" defer></script>
+      <dialog class="avatar-camera-dialog" data-avatar-camera-dialog aria-labelledby="avatar-camera-title">
+        <div class="avatar-camera-panel">
+          <h2 id="avatar-camera-title">Ambil foto profil</h2>
+          <video data-avatar-camera-preview autoplay muted playsinline></video>
+          <p data-avatar-camera-note role="status"></p>
+          <div class="avatar-crop-actions">
+            <button class="button secondary" type="button" data-avatar-camera-cancel>Batal</button>
+            <button class="button" type="button" data-avatar-camera-capture>Ambil foto</button>
+          </div>
+        </div>
+      </dialog>
+      <script src="{% static 'store/avatar_crop.js' %}?v=20261204-avatar-camera" defer></script>
     {% endif %}
     <button class="button">{% if title == "Daftar akun" %}Daftar{% else %}Simpan{% endif %}</button>
   </form>
