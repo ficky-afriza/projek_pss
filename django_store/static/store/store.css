@@ -132,12 +132,12 @@ tbody tr:last-child td{border-bottom:0}
 .avatar-crop-actions .button{flex:1}
 @media(max-width:480px){.avatar-crop-panel{padding:18px}.avatar-crop-actions{flex-direction:column}}
 .profile-photo-editable{position:relative;width:120px;height:120px;margin:8px auto 24px}
-.profile-photo-edit{position:absolute;inset:0;display:flex;width:120px;height:120px;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:0;border:0;border-radius:50%;background:rgba(17,24,32,.16);color:#fff;cursor:pointer;opacity:0;transition:opacity .18s ease,background .18s ease}
+.profile-photo-edit{position:absolute;inset:0;display:flex;width:120px;height:120px;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:0;border:0;border-radius:50%;background:rgba(17,24,32,.22);color:#fff;cursor:pointer;opacity:1;transition:background .18s ease}
 .profile-photo-edit svg{width:42px;height:42px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .profile-photo-edit span{position:absolute;bottom:-16px;padding:4px 12px;border-radius:5px;background:#111820;color:#fff;font-size:.85rem;font-weight:600;box-shadow:0 3px 8px rgba(0,0,0,.2)}
-.profile-photo-editable:hover .profile-photo-edit,.profile-photo-edit:focus-visible{opacity:1;background:rgba(17,24,32,.48)}
+.profile-photo-editable:hover .profile-photo-edit,.profile-photo-edit:focus-visible{background:rgba(17,24,32,.48)}
 .profile-photo-edit:focus-visible{outline:3px solid #e4c46d;outline-offset:3px}
-@media(hover:none){.profile-photo-edit{opacity:.72;background:rgba(17,24,32,.32)}}
+@media(hover:none){.profile-photo-edit{background:rgba(17,24,32,.32)}}
 .admin-order-actions .button{width:100%}
 .admin-order-card .button.secondary{width:auto}
 .pagination{padding:12px 0}
