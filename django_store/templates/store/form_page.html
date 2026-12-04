@@ -1,4 +1,5 @@
 {% extends "store/base.html" %}
+{% load static %}
 {% block content %}
 <section class="form-card"><h1>{{ title }}</h1>
   {% if title == "Pengaturan akun" %}
@@ -14,7 +15,27 @@
       {% endif %}
     </div>
   {% endif %}
-  <form method="post" {% if multipart %}enctype="multipart/form-data"{% endif %}>{% csrf_token %}{{ form.as_p }}<button class="button">{% if title == "Daftar akun" %}Daftar{% else %}Simpan{% endif %}</button></form>
+  <form method="post" {% if multipart %}enctype="multipart/form-data"{% endif %}>{% csrf_token %}{{ form.as_p }}
+    {% if title == "Pengaturan akun" %}
+      <dialog class="avatar-crop-dialog" data-avatar-crop-dialog aria-labelledby="avatar-crop-title">
+        <div class="avatar-crop-panel">
+          <h2 id="avatar-crop-title">Atur posisi foto profil</h2>
+          <p>Geser foto untuk mengatur posisinya, lalu sesuaikan zoom.</p>
+          <canvas data-avatar-crop-canvas width="320" height="320" aria-label="Pratinjau posisi foto profil"></canvas>
+          <label class="avatar-crop-zoom" for="avatar-crop-zoom">Perbesaran
+            <input id="avatar-crop-zoom" data-avatar-crop-zoom type="range" min="1" max="3" step="0.01" value="1">
+          </label>
+          <p class="avatar-crop-note" data-avatar-crop-note role="status"></p>
+          <div class="avatar-crop-actions">
+            <button class="button secondary" type="button" data-avatar-crop-cancel>Batal</button>
+            <button class="button" type="button" data-avatar-crop-apply>Gunakan foto</button>
+          </div>
+        </div>
+      </dialog>
+      <script src="{% static 'store/avatar_crop.js' %}?v=20261204-avatar-crop" defer></script>
+    {% endif %}
+    <button class="button">{% if title == "Daftar akun" %}Daftar{% else %}Simpan{% endif %}</button>
+  </form>
   {% if title == "Daftar akun" %}<p>Sudah punya akun? <a href="{% url 'login' %}">Masuk</a></p>{% endif %}
   {% if title == "Pengaturan akun" %}<p class="account-security"><a class="button secondary" href="{% url 'password_change' %}">Ubah kata sandi</a></p>{% endif %}
 </section>

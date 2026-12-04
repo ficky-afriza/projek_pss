@@ -78,7 +78,10 @@ class AccountForm(forms.ModelForm):
         label="Foto atau video profil",
         help_text="JPG, PNG, GIF, WebP, MP4, atau WebM; ukuran maksimal 20 MB.",
         widget=forms.ClearableFileInput(
-            attrs={"accept": "image/jpeg,image/png,image/gif,image/webp,video/mp4,video/webm"}
+            attrs={
+                "accept": "image/jpeg,image/png,image/gif,image/webp,video/mp4,video/webm",
+                "data-avatar-crop-input": "",
+            }
         ),
     )
     full_name = forms.CharField(required=False, max_length=150, label="Nama lengkap")

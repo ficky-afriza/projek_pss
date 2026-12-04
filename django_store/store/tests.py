@@ -370,6 +370,15 @@ class StoreFlowTests(TestCase):
 
         self.assertContains(response, '<img src="/media/profiles/avatar.png"')
 
+    def test_account_page_shows_photo_position_editor(self):
+        self.client.force_login(self.user)
+
+        response = self.client.get(reverse("account"))
+
+        self.assertContains(response, 'data-avatar-crop-input')
+        self.assertContains(response, 'data-avatar-crop-dialog')
+        self.assertContains(response, "Atur posisi foto profil")
+
     def test_account_displays_uploaded_profile_video(self):
         upload = SimpleUploadedFile(
             "avatar.mp4",

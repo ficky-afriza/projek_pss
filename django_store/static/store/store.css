@@ -118,6 +118,19 @@ tbody tr:last-child td{border-bottom:0}
 .admin-filter{flex-wrap:wrap;padding:16px 18px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
 .admin-filter select{min-width:220px;background-color:var(--card);font:inherit}
 .admin-order-actions form{flex:1 1 220px}
+.avatar-crop-dialog{width:min(440px,calc(100% - 32px));max-width:none;padding:0;border:1px solid var(--line);border-radius:16px;background:var(--card);color:var(--text);box-shadow:0 20px 70px rgba(0,0,0,.28)}
+.avatar-crop-dialog::backdrop{background:rgba(12,17,22,.68)}
+.avatar-crop-panel{padding:24px}
+.avatar-crop-panel h2{margin:0 0 8px}
+.avatar-crop-panel>p{margin:0 0 16px;color:var(--muted)}
+.avatar-crop-panel canvas{display:block;width:min(320px,100%);height:auto;aspect-ratio:1;margin:0 auto 18px;border:1px solid var(--line);border-radius:50%;background:#f4f1e8;touch-action:none;cursor:grab}
+.avatar-crop-panel canvas:active{cursor:grabbing}
+.avatar-crop-zoom{display:block;font-weight:600}
+.avatar-crop-zoom input{display:block;width:100%;margin:12px 0}
+.avatar-crop-note{min-height:1.3em;font-size:.92rem}
+.avatar-crop-actions{display:flex;gap:12px}
+.avatar-crop-actions .button{flex:1}
+@media(max-width:480px){.avatar-crop-panel{padding:18px}.avatar-crop-actions{flex-direction:column}}
 .admin-order-actions .button{width:100%}
 .admin-order-card .button.secondary{width:auto}
 .pagination{padding:12px 0}
