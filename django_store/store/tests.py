@@ -403,6 +403,7 @@ class StoreFlowTests(TestCase):
         self.assertContains(response, 'data-avatar-crop-input')
         self.assertContains(response, 'data-avatar-crop-dialog')
         self.assertContains(response, 'data-avatar-edit-toggle')
+        self.assertContains(response, 'data-avatar-preview')
         self.assertContains(response, 'data-avatar-menu')
         self.assertContains(response, "Ambil foto")
         self.assertContains(response, "Unggah foto")

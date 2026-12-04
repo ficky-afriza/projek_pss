@@ -4,7 +4,7 @@
 <section class="form-card"><h1>{{ title }}</h1>
   {% if title == "Pengaturan akun" %}
     <div class="profile-photo profile-photo-editable">
-      <button class="profile-photo-trigger" type="button" data-avatar-edit-toggle aria-expanded="false" aria-label="Tampilkan opsi ganti foto profil">
+      <button class="profile-photo-trigger" type="button" data-avatar-edit-toggle data-avatar-preview aria-expanded="false" aria-label="Tampilkan opsi ganti foto profil">
       {% if profile.avatar %}
         {% if profile_avatar_is_video %}
           <video src="{{ profile.avatar.url }}" width="120" height="120" autoplay loop muted playsinline aria-label="Video profil {{ request.user.username }}"></video>
@@ -79,7 +79,7 @@
           </div>
         </div>
       </dialog>
-      <script src="{% static 'store/avatar_crop.js' %}?v=20261204-avatar-camera" defer></script>
+      <script src="{% static 'store/avatar_crop.js' %}?v=20261204-avatar-preview" defer></script>
     {% endif %}
     <button class="button">{% if title == "Daftar akun" %}Daftar{% else %}Simpan{% endif %}</button>
   </form>

@@ -24,6 +24,8 @@
   const previewSize = 320;
   const outputSize = 512;
   const image = new Image();
+  const initialAvatar = avatarTrigger.querySelector("img, video, .profile-photo-placeholder");
+  let pendingPreviewUrl = "";
   let objectUrl = "";
   let imageWidth = 0;
   let imageHeight = 0;
@@ -36,6 +38,24 @@
   const dimensions = () => {
     const scale = Math.max(previewSize / imageWidth, previewSize / imageHeight) * zoom;
     return { width: imageWidth * scale, height: imageHeight * scale };
+  };
+
+  const replaceAvatarPreview = (node) => {
+    const currentAvatar = avatarTrigger.querySelector("img, video, .profile-photo-placeholder");
+    if (currentAvatar) currentAvatar.replaceWith(node);
+  };
+
+  const restoreAvatarPreview = () => {
+    const original = initialAvatar
+      ? initialAvatar.cloneNode(true)
+      : Object.assign(document.createElement("div"), {
+        className: "profile-photo-placeholder",
+        textContent: "FR",
+      });
+    if (!initialAvatar) original.setAttribute("aria-label", "Belum ada foto profil");
+    replaceAvatarPreview(original);
+    if (pendingPreviewUrl) URL.revokeObjectURL(pendingPreviewUrl);
+    pendingPreviewUrl = "";
   };
 
   if (avatarTrigger) {
@@ -256,7 +276,10 @@
 
   cancelButton.addEventListener("click", () => dialog.close("cancel"));
   dialog.addEventListener("close", () => {
-    if (dialog.returnValue !== "apply") input.value = "";
+    if (dialog.returnValue !== "apply") {
+      input.value = "";
+      restoreAvatarPreview();
+    }
     releaseImage();
   });
 
@@ -280,6 +303,12 @@
       const transfer = new DataTransfer();
       transfer.items.add(croppedFile);
       input.files = transfer.files;
+      if (pendingPreviewUrl) URL.revokeObjectURL(pendingPreviewUrl);
+      pendingPreviewUrl = URL.createObjectURL(croppedFile);
+      const avatarImage = new Image(120, 120);
+      avatarImage.src = pendingPreviewUrl;
+      avatarImage.alt = "Pratinjau foto profil";
+      replaceAvatarPreview(avatarImage);
       dialog.close("apply");
     }, "image/jpeg", 0.92);
   });
