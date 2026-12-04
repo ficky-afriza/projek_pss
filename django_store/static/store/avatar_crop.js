@@ -1,6 +1,7 @@
 (() => {
   const input = document.querySelector("[data-avatar-crop-input]");
   const dialog = document.querySelector("[data-avatar-crop-dialog]");
+  const selectButton = document.querySelector("[data-avatar-select]");
   if (!input || !dialog) return;
 
   const preview = dialog.querySelector("[data-avatar-crop-canvas]");
@@ -23,6 +24,10 @@
     const scale = Math.max(previewSize / imageWidth, previewSize / imageHeight) * zoom;
     return { width: imageWidth * scale, height: imageHeight * scale };
   };
+
+  if (selectButton) {
+    selectButton.addEventListener("click", () => input.click());
+  }
 
   const clampOffset = () => {
     const size = dimensions();

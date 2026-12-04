@@ -13,6 +13,14 @@
       {% else %}
         <div class="profile-photo-placeholder" aria-label="Belum ada foto profil">FR</div>
       {% endif %}
+      <button class="profile-photo-edit" type="button" data-avatar-select aria-label="Ganti foto profil">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 7h3l1.5-2h7L17 7h3v12H4z"></path>
+          <circle cx="12" cy="13" r="3.5"></circle>
+          <path d="M19 2v5M16.5 4.5h5"></path>
+        </svg>
+        <span>Edit</span>
+      </button>
     </div>
   {% endif %}
   <form method="post" {% if multipart %}enctype="multipart/form-data"{% endif %}>{% csrf_token %}{{ form.as_p }}
@@ -32,7 +40,7 @@
           </div>
         </div>
       </dialog>
-      <script src="{% static 'store/avatar_crop.js' %}?v=20261204-avatar-crop" defer></script>
+      <script src="{% static 'store/avatar_crop.js' %}?v=20261204-avatar-edit" defer></script>
     {% endif %}
     <button class="button">{% if title == "Daftar akun" %}Daftar{% else %}Simpan{% endif %}</button>
   </form>
