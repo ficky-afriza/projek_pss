@@ -402,6 +402,7 @@ class StoreFlowTests(TestCase):
 
         self.assertContains(response, 'data-avatar-crop-input')
         self.assertContains(response, 'data-avatar-crop-dialog')
+        self.assertContains(response, 'data-avatar-edit-toggle')
         self.assertContains(response, 'data-avatar-select')
         self.assertContains(response, 'class="profile-photo profile-photo-editable"')
         self.assertContains(response, "Atur posisi foto profil")

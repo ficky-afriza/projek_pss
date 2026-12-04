@@ -1,6 +1,7 @@
 (() => {
   const input = document.querySelector("[data-avatar-crop-input]");
   const dialog = document.querySelector("[data-avatar-crop-dialog]");
+  const avatarTrigger = document.querySelector("[data-avatar-edit-toggle]");
   const selectButton = document.querySelector("[data-avatar-select]");
   if (!input || !dialog) return;
 
@@ -24,6 +25,14 @@
     const scale = Math.max(previewSize / imageWidth, previewSize / imageHeight) * zoom;
     return { width: imageWidth * scale, height: imageHeight * scale };
   };
+
+  if (avatarTrigger) {
+    avatarTrigger.addEventListener("click", () => {
+      const isEditing = avatarTrigger.getAttribute("aria-expanded") === "true";
+      avatarTrigger.setAttribute("aria-expanded", String(!isEditing));
+      avatarTrigger.closest(".profile-photo-editable").classList.toggle("is-editing", !isEditing);
+    });
+  }
 
   if (selectButton) {
     selectButton.addEventListener("click", () => input.click());

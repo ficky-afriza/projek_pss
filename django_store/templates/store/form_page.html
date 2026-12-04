@@ -4,6 +4,7 @@
 <section class="form-card"><h1>{{ title }}</h1>
   {% if title == "Pengaturan akun" %}
     <div class="profile-photo profile-photo-editable">
+      <button class="profile-photo-trigger" type="button" data-avatar-edit-toggle aria-expanded="false" aria-label="Tampilkan opsi ganti foto profil">
       {% if profile.avatar %}
         {% if profile_avatar_is_video %}
           <video src="{{ profile.avatar.url }}" width="120" height="120" autoplay loop muted playsinline aria-label="Video profil {{ request.user.username }}"></video>
@@ -13,6 +14,7 @@
       {% else %}
         <div class="profile-photo-placeholder" aria-label="Belum ada foto profil">FR</div>
       {% endif %}
+      </button>
       <button class="profile-photo-edit" type="button" data-avatar-select aria-label="Ganti foto profil">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M4 7h3l1.5-2h7L17 7h3v12H4z"></path>
