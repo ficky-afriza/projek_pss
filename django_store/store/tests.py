@@ -370,6 +370,31 @@ class StoreFlowTests(TestCase):
 
         self.assertContains(response, '<img src="/media/profiles/avatar.png"')
 
+    def test_account_clear_avatar_removes_file_and_profile_reference(self):
+        image_buffer = BytesIO()
+        Image.new("RGB", (4, 4), color="gold").save(image_buffer, format="PNG")
+        upload = SimpleUploadedFile("avatar.png", image_buffer.getvalue(), "image/png")
+        self.client.force_login(self.user)
+
+        with TemporaryDirectory() as media_root, override_settings(MEDIA_ROOT=media_root):
+            profile = AccountProfile.objects.create(user=self.user)
+            profile.avatar.save("avatar.png", upload)
+            avatar_name = profile.avatar.name
+
+            response = self.client.post(
+                reverse("account"),
+                {
+                    "username": "pembeli",
+                    "email": "",
+                    "avatar-clear": "on",
+                },
+            )
+
+            self.assertRedirects(response, reverse("account"))
+            profile.refresh_from_db()
+            self.assertFalse(profile.avatar)
+            self.assertFalse(profile.avatar.storage.exists(avatar_name))
+
     def test_account_page_shows_photo_position_editor(self):
         self.client.force_login(self.user)
 

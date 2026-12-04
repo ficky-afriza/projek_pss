@@ -155,7 +155,10 @@ class AccountForm(forms.ModelForm):
             profile.address = self.cleaned_data["address"]
             profile.city = self.cleaned_data["city"]
             profile.birth_date = self.cleaned_data["birth_date"]
-            if self.cleaned_data.get("avatar"):
-                profile.avatar = self.cleaned_data["avatar"]
+            avatar = self.cleaned_data.get("avatar")
+            if avatar is False:
+                profile.avatar.delete(save=False)
+            elif avatar:
+                profile.avatar = avatar
             profile.save()
         return user
