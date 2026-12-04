@@ -3,7 +3,7 @@
 {% block content %}
 <section class="form-card"><h1>{{ title }}</h1>
   {% if title == "Pengaturan akun" %}
-    <div class="profile-photo">
+    <div class="profile-photo profile-photo-editable">
       {% if profile.avatar %}
         {% if profile_avatar_is_video %}
           <video src="{{ profile.avatar.url }}" width="120" height="120" autoplay loop muted playsinline aria-label="Video profil {{ request.user.username }}"></video>
