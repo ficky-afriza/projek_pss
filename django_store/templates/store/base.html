@@ -1,11 +1,11 @@
-{% load static %}
+{% load static l10n %}
 <!doctype html>
 <html lang="id">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Toko FR{% endblock %}</title>
-  <link rel="stylesheet" href="{% static 'store/store.css' %}?v=20261204-avatar-preview">
+  <link rel="stylesheet" href="{% static 'store/store.css' %}?v=20261204-avatar-video-position">
 </head>
 <body>
   <header class="topbar">
@@ -30,7 +30,9 @@
             <a class="account-nav" href="{% url 'account' %}">
               {% if profile_avatar %}
                 {% if profile_avatar_is_video %}
-                  <video src="{{ profile_avatar }}" width="34" height="34" autoplay loop muted playsinline aria-hidden="true"></video>
+                  <span class="account-avatar-frame" aria-hidden="true">
+                    <video src="{{ profile_avatar }}" width="34" height="34" autoplay loop muted playsinline style="left:{{ profile_avatar_video_left|unlocalize }}%;top:{{ profile_avatar_video_top|unlocalize }}%;width:{{ profile_avatar_video_width|unlocalize }}%;height:{{ profile_avatar_video_height|unlocalize }}%;"></video>
+                  </span>
                 {% else %}
                   <img src="{{ profile_avatar }}" alt="">
                 {% endif %}

@@ -1,5 +1,5 @@
 from django.conf import settings
-from django.core.validators import MinValueValidator
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.utils import timezone
 
@@ -130,6 +130,30 @@ class AccountProfile(models.Model):
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="store_profile"
     )
     avatar = models.FileField(upload_to="profiles/", blank=True)
+    avatar_video_left = models.DecimalField(
+        max_digits=6,
+        decimal_places=2,
+        default=0,
+        validators=[MinValueValidator(-1000), MaxValueValidator(0)],
+    )
+    avatar_video_top = models.DecimalField(
+        max_digits=6,
+        decimal_places=2,
+        default=0,
+        validators=[MinValueValidator(-1000), MaxValueValidator(0)],
+    )
+    avatar_video_width = models.DecimalField(
+        max_digits=6,
+        decimal_places=2,
+        default=100,
+        validators=[MinValueValidator(1), MaxValueValidator(2000)],
+    )
+    avatar_video_height = models.DecimalField(
+        max_digits=6,
+        decimal_places=2,
+        default=100,
+        validators=[MinValueValidator(1), MaxValueValidator(2000)],
+    )
     full_name = models.CharField(max_length=150, blank=True, verbose_name="Nama lengkap")
     phone_number = models.CharField(max_length=32, blank=True, verbose_name="Nomor telepon")
     address = models.TextField(blank=True, verbose_name="Alamat")

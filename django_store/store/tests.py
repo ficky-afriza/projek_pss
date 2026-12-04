@@ -410,7 +410,7 @@ class StoreFlowTests(TestCase):
         self.assertContains(response, "Hapus foto")
         self.assertContains(response, 'data-avatar-camera-dialog')
         self.assertContains(response, 'class="profile-photo profile-photo-editable"')
-        self.assertContains(response, "Atur posisi foto profil")
+        self.assertContains(response, "Atur posisi foto/video profil")
 
     def test_account_displays_uploaded_profile_video(self):
         upload = SimpleUploadedFile(
@@ -436,6 +436,43 @@ class StoreFlowTests(TestCase):
             response,
             '<video src="/media/profiles/avatar.mp4" width="120" height="120" autoplay loop muted playsinline',
         )
+
+    def test_account_saves_and_renders_video_avatar_position(self):
+        upload = SimpleUploadedFile(
+            "avatar.mp4",
+            b"\x00\x00\x00\x18ftypisom\x00\x00\x02\x00isom",
+            "video/mp4",
+        )
+        self.client.force_login(self.user)
+
+        with TemporaryDirectory() as media_root, override_settings(MEDIA_ROOT=media_root):
+            response = self.client.post(
+                reverse("account"),
+                {
+                    "username": "pembeli",
+                    "email": "",
+                    "avatar": upload,
+                    "avatar_video_left": "-12.50",
+                    "avatar_video_top": "-216.67",
+                    "avatar_video_width": "200",
+                    "avatar_video_height": "533.33",
+                },
+            )
+            self.assertRedirects(response, reverse("account"))
+
+            profile = AccountProfile.objects.get(user=self.user)
+            self.assertEqual(profile.avatar_video_left, Decimal("-12.50"))
+            self.assertEqual(profile.avatar_video_top, Decimal("-216.67"))
+            self.assertEqual(profile.avatar_video_width, Decimal("200"))
+            self.assertEqual(profile.avatar_video_height, Decimal("533.33"))
+
+            response = self.client.get(reverse("account"))
+
+        self.assertContains(
+            response,
+            'style="left:-12.50%;top:-216.67%;width:200.00%;height:533.33%;"',
+        )
+        self.assertContains(response, "account-avatar-frame")
 
     def test_account_rejects_invalid_video_and_oversized_avatar(self):
         self.client.force_login(self.user)

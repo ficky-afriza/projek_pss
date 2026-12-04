@@ -1,13 +1,13 @@
 {% extends "store/base.html" %}
-{% load static %}
+{% load static l10n %}
 {% block content %}
 <section class="form-card"><h1>{{ title }}</h1>
   {% if title == "Pengaturan akun" %}
     <div class="profile-photo profile-photo-editable">
-      <button class="profile-photo-trigger" type="button" data-avatar-edit-toggle data-avatar-preview aria-expanded="false" aria-label="Tampilkan opsi ganti foto profil">
+      <button class="profile-photo-trigger{% if profile_avatar_is_video %} profile-photo-trigger-video{% endif %}" type="button" data-avatar-edit-toggle data-avatar-preview aria-expanded="false" aria-label="Tampilkan opsi ganti foto profil">
       {% if profile.avatar %}
         {% if profile_avatar_is_video %}
-          <video src="{{ profile.avatar.url }}" width="120" height="120" autoplay loop muted playsinline aria-label="Video profil {{ request.user.username }}"></video>
+          <video src="{{ profile.avatar.url }}" width="120" height="120" autoplay loop muted playsinline data-avatar-video style="left:{{ profile.avatar_video_left|unlocalize }}%;top:{{ profile.avatar_video_top|unlocalize }}%;width:{{ profile.avatar_video_width|unlocalize }}%;height:{{ profile.avatar_video_height|unlocalize }}%;" aria-label="Video profil {{ request.user.username }}"></video>
         {% else %}
           <img src="{{ profile.avatar.url }}" alt="Foto profil {{ request.user.username }}">
         {% endif %}
@@ -55,9 +55,10 @@
     {% if title == "Pengaturan akun" %}
       <dialog class="avatar-crop-dialog" data-avatar-crop-dialog aria-labelledby="avatar-crop-title">
         <div class="avatar-crop-panel">
-          <h2 id="avatar-crop-title">Atur posisi foto profil</h2>
-          <p>Geser foto untuk mengatur posisinya, lalu sesuaikan zoom.</p>
+          <h2 id="avatar-crop-title">Atur posisi foto/video profil</h2>
+          <p>Geser pratinjau untuk mengatur posisi dan sesuaikan zoom.</p>
           <canvas data-avatar-crop-canvas width="320" height="320" aria-label="Pratinjau posisi foto profil"></canvas>
+          <video data-avatar-crop-source muted loop playsinline hidden></video>
           <label class="avatar-crop-zoom" for="avatar-crop-zoom">Perbesaran
             <input id="avatar-crop-zoom" data-avatar-crop-zoom type="range" min="1" max="3" step="0.01" value="1">
           </label>
@@ -79,7 +80,7 @@
           </div>
         </div>
       </dialog>
-      <script src="{% static 'store/avatar_crop.js' %}?v=20261204-avatar-preview" defer></script>
+      <script src="{% static 'store/avatar_crop.js' %}?v=20261204-avatar-video-position" defer></script>
     {% endif %}
     <button class="button">{% if title == "Daftar akun" %}Daftar{% else %}Simpan{% endif %}</button>
   </form>

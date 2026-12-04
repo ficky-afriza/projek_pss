@@ -84,6 +84,30 @@ class AccountForm(forms.ModelForm):
             }
         ),
     )
+    avatar_video_left = forms.DecimalField(
+        required=False,
+        min_value=-1000,
+        max_value=0,
+        widget=forms.HiddenInput(),
+    )
+    avatar_video_top = forms.DecimalField(
+        required=False,
+        min_value=-1000,
+        max_value=0,
+        widget=forms.HiddenInput(),
+    )
+    avatar_video_width = forms.DecimalField(
+        required=False,
+        min_value=1,
+        max_value=2000,
+        widget=forms.HiddenInput(),
+    )
+    avatar_video_height = forms.DecimalField(
+        required=False,
+        min_value=1,
+        max_value=2000,
+        widget=forms.HiddenInput(),
+    )
     full_name = forms.CharField(required=False, max_length=150, label="Nama lengkap")
     phone_number = forms.CharField(required=False, max_length=32, label="Nomor telepon")
     address = forms.CharField(
@@ -158,5 +182,14 @@ class AccountForm(forms.ModelForm):
             avatar = self.cleaned_data.get("avatar")
             if avatar:
                 profile.avatar = avatar
+            for field_name in (
+                "avatar_video_left",
+                "avatar_video_top",
+                "avatar_video_width",
+                "avatar_video_height",
+            ):
+                value = self.cleaned_data.get(field_name)
+                if value is not None:
+                    setattr(profile, field_name, value)
             profile.save()
         return user

@@ -17,6 +17,7 @@
   if (fileField) fileField.classList.add("avatar-file-control-hidden");
 
   const preview = dialog.querySelector("[data-avatar-crop-canvas]");
+  const cropVideoSource = dialog.querySelector("[data-avatar-crop-source]");
   const zoomControl = dialog.querySelector("[data-avatar-crop-zoom]");
   const note = dialog.querySelector("[data-avatar-crop-note]");
   const cancelButton = dialog.querySelector("[data-avatar-crop-cancel]");
@@ -25,19 +26,27 @@
   const outputSize = 512;
   const image = new Image();
   const initialAvatar = avatarTrigger.querySelector("img, video, .profile-photo-placeholder");
+  const videoPositionFields = {
+    left: document.querySelector('[name="avatar_video_left"]'),
+    top: document.querySelector('[name="avatar_video_top"]'),
+    width: document.querySelector('[name="avatar_video_width"]'),
+    height: document.querySelector('[name="avatar_video_height"]'),
+  };
   let pendingPreviewUrl = "";
   let objectUrl = "";
-  let imageWidth = 0;
-  let imageHeight = 0;
+  let sourceWidth = 0;
+  let sourceHeight = 0;
   let offsetX = 0;
   let offsetY = 0;
   let zoom = 1;
   let dragStart = null;
   let cameraStream = null;
+  let mediaKind = "image";
+  let videoFrameRequest = 0;
 
   const dimensions = () => {
-    const scale = Math.max(previewSize / imageWidth, previewSize / imageHeight) * zoom;
-    return { width: imageWidth * scale, height: imageHeight * scale };
+    const scale = Math.max(previewSize / sourceWidth, previewSize / sourceHeight) * zoom;
+    return { width: sourceWidth * scale, height: sourceHeight * scale };
   };
 
   const replaceAvatarPreview = (node) => {
@@ -54,6 +63,10 @@
       });
     if (!initialAvatar) original.setAttribute("aria-label", "Belum ada foto profil");
     replaceAvatarPreview(original);
+    avatarTrigger.classList.toggle(
+      "profile-photo-trigger-video",
+      Boolean(initialAvatar && initialAvatar.matches("video")),
+    );
     if (pendingPreviewUrl) URL.revokeObjectURL(pendingPreviewUrl);
     pendingPreviewUrl = "";
   };
@@ -157,11 +170,12 @@
   const draw = (canvas) => {
     const context = canvas.getContext("2d");
     const size = dimensions();
+    const source = mediaKind === "video" ? cropVideoSource : image;
     const scale = canvas.width / previewSize;
     context.fillStyle = "#fff";
     context.fillRect(0, 0, canvas.width, canvas.height);
     context.drawImage(
-      image,
+      source,
       offsetX * scale,
       offsetY * scale,
       size.width * scale,
@@ -169,10 +183,23 @@
     );
   };
 
+  const drawVideoFrame = () => {
+    if (!dialog.open || mediaKind !== "video") return;
+    draw(preview);
+    videoFrameRequest = requestAnimationFrame(drawVideoFrame);
+  };
+
   const releaseImage = () => {
     image.onload = null;
     image.onerror = null;
     image.src = "";
+    cropVideoSource.onloadedmetadata = null;
+    cropVideoSource.onerror = null;
+    cropVideoSource.pause();
+    cropVideoSource.removeAttribute("src");
+    cropVideoSource.load();
+    cancelAnimationFrame(videoFrameRequest);
+    videoFrameRequest = 0;
     if (objectUrl) URL.revokeObjectURL(objectUrl);
     objectUrl = "";
     dragStart = null;
@@ -184,13 +211,50 @@
     input.removeAttribute("capture");
     if (!file) return;
     if (actionNote) actionNote.textContent = "";
-    if (!file.type.startsWith("image/")) return;
-
     releaseImage();
     objectUrl = URL.createObjectURL(file);
+    const isVideo = file.type.startsWith("video/")
+      || /\.(mp4|webm)$/i.test(file.name);
+    if (isVideo) {
+      mediaKind = "video";
+      cropVideoSource.onloadedmetadata = async () => {
+        sourceWidth = cropVideoSource.videoWidth;
+        sourceHeight = cropVideoSource.videoHeight;
+        zoom = 1;
+        offsetX = (previewSize - dimensions().width) / 2;
+        offsetY = (previewSize - dimensions().height) / 2;
+        zoomControl.value = "1";
+        note.textContent = "Video tetap utuh; hanya posisi tampilannya yang disimpan.";
+        try {
+          await cropVideoSource.play();
+          applyButton.disabled = false;
+          dialog.showModal();
+          drawVideoFrame();
+        } catch (error) {
+          note.textContent = "Pratinjau video gagal diputar. Coba file video lain.";
+          applyButton.disabled = true;
+          dialog.showModal();
+        }
+      };
+      cropVideoSource.onerror = () => {
+        note.textContent = "Pratinjau video gagal dibuka. Coba file video lain.";
+        applyButton.disabled = true;
+        dialog.showModal();
+      };
+      cropVideoSource.src = objectUrl;
+      cropVideoSource.load();
+      return;
+    }
+
+    if (!file.type.startsWith("image/")) {
+      note.textContent = "File tidak dapat dipratinjau sebagai foto atau video.";
+      input.value = "";
+      return;
+    }
+    mediaKind = "image";
     image.onload = () => {
-      imageWidth = image.naturalWidth;
-      imageHeight = image.naturalHeight;
+      sourceWidth = image.naturalWidth;
+      sourceHeight = image.naturalHeight;
       zoom = 1;
       offsetX = (previewSize - dimensions().width) / 2;
       offsetY = (previewSize - dimensions().height) / 2;
@@ -285,6 +349,42 @@
 
   applyButton.addEventListener("click", () => {
     applyButton.disabled = true;
+    if (mediaKind === "video") {
+      const size = dimensions();
+      const position = {
+        left: (offsetX / previewSize * 100).toFixed(2),
+        top: (offsetY / previewSize * 100).toFixed(2),
+        width: (size.width / previewSize * 100).toFixed(2),
+        height: (size.height / previewSize * 100).toFixed(2),
+      };
+      Object.entries(position).forEach(([key, value]) => {
+        videoPositionFields[key].value = value;
+      });
+
+      if (pendingPreviewUrl) URL.revokeObjectURL(pendingPreviewUrl);
+      pendingPreviewUrl = URL.createObjectURL(input.files[0]);
+      const avatarVideo = document.createElement("video");
+      avatarVideo.src = pendingPreviewUrl;
+      avatarVideo.width = 120;
+      avatarVideo.height = 120;
+      avatarVideo.autoplay = true;
+      avatarVideo.loop = true;
+      avatarVideo.muted = true;
+      avatarVideo.playsInline = true;
+      avatarVideo.dataset.avatarVideo = "";
+      avatarVideo.setAttribute("aria-label", "Pratinjau video profil");
+      Object.assign(avatarVideo.style, {
+        left: `${position.left}%`,
+        top: `${position.top}%`,
+        width: `${position.width}%`,
+        height: `${position.height}%`,
+      });
+      avatarTrigger.classList.add("profile-photo-trigger-video");
+      replaceAvatarPreview(avatarVideo);
+      dialog.close("apply");
+      return;
+    }
+
     const output = document.createElement("canvas");
     output.width = outputSize;
     output.height = outputSize;
@@ -308,6 +408,7 @@
       const avatarImage = new Image(120, 120);
       avatarImage.src = pendingPreviewUrl;
       avatarImage.alt = "Pratinjau foto profil";
+      avatarTrigger.classList.remove("profile-photo-trigger-video");
       replaceAvatarPreview(avatarImage);
       dialog.close("apply");
     }, "image/jpeg", 0.92);

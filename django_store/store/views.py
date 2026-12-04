@@ -571,6 +571,10 @@ def account(request):
         instance=request.user,
         initial={
             "avatar": profile.avatar,
+            "avatar_video_left": profile.avatar_video_left,
+            "avatar_video_top": profile.avatar_video_top,
+            "avatar_video_width": profile.avatar_video_width,
+            "avatar_video_height": profile.avatar_video_height,
             "full_name": profile.full_name,
             "phone_number": profile.phone_number,
             "address": profile.address,
