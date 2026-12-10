@@ -51,6 +51,11 @@ class StoreFlowTests(TestCase):
             response, reverse("product_detail", args=(self.product.pk,))
         )
 
+    def test_base_template_loads_page_refresh_warning(self):
+        response = self.client.get(reverse("home"))
+
+        self.assertContains(response, "store/page_reload_warning.js")
+
     def test_api_documentation_page_is_public_and_docs_path_resolves(self):
         response = self.client.get("/docs")
 
@@ -485,8 +490,27 @@ class StoreFlowTests(TestCase):
                 "email": "",
                 "avatar": invalid_video,
             },
+            follow=True,
         )
         self.assertContains(response, "File video MP4 atau WebM tidak valid.")
+        self.assertEqual(response.wsgi_request.method, "GET")
+
+    def test_invalid_account_post_redirects_and_preserves_form_data(self):
+        self.client.force_login(self.user)
+
+        response = self.client.post(
+            reverse("account"),
+            {
+                "username": "abc",
+                "email": "",
+                "full_name": "Nama yang sedang diisi",
+            },
+            follow=True,
+        )
+
+        self.assertEqual(response.wsgi_request.method, "GET")
+        self.assertContains(response, "Username harus terdiri dari minimal 5 karakter.")
+        self.assertContains(response, 'name="full_name" value="Nama yang sedang diisi"')
 
         oversized_video = SimpleUploadedFile(
             "avatar.mp4",
@@ -579,20 +603,75 @@ class StoreFlowTests(TestCase):
         self.assertContains(all_orders, "Rincian barang")
         self.assertContains(all_orders, "Pelanggan &amp; alamat")
         self.assertContains(all_orders, "Halaman 1 dari 3")
-        self.assertContains(all_orders, "?status=all&amp;page=2")
+        self.assertContains(all_orders, "?status=all&amp;q=&amp;page=2")
 
-        first_page = self.client.get(reverse("admin_orders"), {"status": "0"})
+        first_page = self.client.get(
+            reverse("admin_orders"), {"status": "0", "q": "pembeli"}
+        )
         self.assertEqual(first_page.context["orders"].paginator.count, 11)
         self.assertEqual(len(first_page.context["orders"]), 4)
         self.assertContains(first_page, "Halaman 1 dari 3")
-        self.assertContains(first_page, "?status=0&amp;page=2")
+        self.assertContains(first_page, "?status=0&amp;q=pembeli&amp;page=2")
 
         second_page = self.client.get(
-            reverse("admin_orders"), {"status": "0", "page": "2"}
+            reverse("admin_orders"),
+            {"status": "0", "q": "pembeli", "page": "2"},
         )
         self.assertEqual(len(second_page.context["orders"]), 4)
         self.assertEqual(second_page.context["selected_status"], "0")
         self.assertContains(second_page, "Halaman 2 dari 3")
+
+    def test_admin_order_dashboard_searches_orders_customers_and_items(self):
+        admin_user = User.objects.create_superuser(
+            username="adminuser", email="admin@example.com", password="AdminPassword123!"
+        )
+        customer = User.objects.create_user(
+            username="sitirahma",
+            password="KataSandiAman123!",
+            email="siti@example.com",
+        )
+        AccountProfile.objects.create(
+            user=customer,
+            full_name="Siti Rahma",
+            phone_number="08123456789",
+        )
+        order = Order.objects.create(
+            user=customer,
+            total=Decimal("75000"),
+            address="Jalan Mawar",
+            status=Order.Status.PAID,
+        )
+        OrderItem.objects.create(
+            order=order,
+            product=self.product,
+            product_name="Tas Merah",
+            quantity=1,
+            unit_price=Decimal("75000"),
+            subtotal=Decimal("75000"),
+        )
+        self.client.force_login(admin_user)
+
+        for search in (
+            f"#{order.pk}",
+            "Siti Rahma",
+            "sitirahma",
+            "siti@example.com",
+            "08123456789",
+            "Tas Merah",
+        ):
+            with self.subTest(search=search):
+                response = self.client.get(
+                    reverse("admin_orders"),
+                    {"status": "1", "q": search},
+                )
+                self.assertEqual(response.context["orders"].paginator.count, 1)
+                self.assertEqual(response.context["orders"][0].pk, order.pk)
+
+        mismatched_status = self.client.get(
+            reverse("admin_orders"),
+            {"status": "0", "q": "Tas Merah"},
+        )
+        self.assertEqual(mismatched_status.context["orders"].paginator.count, 0)
 
     def test_admin_order_dashboard_shows_customer_and_item_details(self):
         admin_user = User.objects.create_superuser(

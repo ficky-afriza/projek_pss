@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Toko FR{% endblock %}</title>
-  <link rel="stylesheet" href="{% static 'store/store.css' %}?v=20261204-avatar-video-position">
+  <link rel="stylesheet" href="{% static 'store/store.css' %}?v=20261210-admin-order-search">
 </head>
 <body>
   <header class="topbar">
@@ -64,5 +64,6 @@
     {% block content %}{% endblock %}
   </main>
   <footer class="footer">Toko FR · Aplikasi toko online berbasis Django</footer>
+  <script src="{% static 'store/page_reload_warning.js' %}?v=20261210-refresh-warning" defer></script>
 </body>
 </html>

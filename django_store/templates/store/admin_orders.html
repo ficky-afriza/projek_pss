@@ -17,10 +17,10 @@
   <a class="button secondary" href="{% url 'admin:index' %}">Kelola produk & data</a>
 </div>
 <section class="admin-order-stats">
-  <a href="?status=all" class="admin-stat {% if selected_status == 'all' %}is-selected{% endif %}"><span>Semua pesanan</span><strong>{{ total_orders }}</strong></a>
-  <a href="?status=0" class="admin-stat {% if selected_status == '0' %}is-selected{% endif %}"><span>Menunggu</span><strong>{{ waiting_count }}</strong></a>
-  <a href="?status=1" class="admin-stat {% if selected_status == '1' %}is-selected{% endif %}"><span>Dibayar</span><strong>{{ paid_count }}</strong></a>
-  <a href="?status=2" class="admin-stat {% if selected_status == '2' %}is-selected{% endif %}"><span>Ditolak</span><strong>{{ rejected_count }}</strong></a>
+  <a href="?status=all&amp;q={{ search_query|urlencode }}" class="admin-stat {% if selected_status == 'all' %}is-selected{% endif %}"><span>Semua pesanan</span><strong>{{ total_orders }}</strong></a>
+  <a href="?status=0&amp;q={{ search_query|urlencode }}" class="admin-stat {% if selected_status == '0' %}is-selected{% endif %}"><span>Menunggu</span><strong>{{ waiting_count }}</strong></a>
+  <a href="?status=1&amp;q={{ search_query|urlencode }}" class="admin-stat {% if selected_status == '1' %}is-selected{% endif %}"><span>Dibayar</span><strong>{{ paid_count }}</strong></a>
+  <a href="?status=2&amp;q={{ search_query|urlencode }}" class="admin-stat {% if selected_status == '2' %}is-selected{% endif %}"><span>Ditolak</span><strong>{{ rejected_count }}</strong></a>
 </section>
 <form class="admin-filter" method="get">
   <div class="admin-filter-fields">
@@ -31,9 +31,11 @@
       <option value="1" {% if selected_status == "1" %}selected{% endif %}>Dibayar</option>
       <option value="2" {% if selected_status == "2" %}selected{% endif %}>Ditolak</option>
     </select>
+    <label for="order-search">Cari pesanan</label>
+    <input id="order-search" name="q" type="search" value="{{ search_query }}" placeholder="No. pesanan, pelanggan, email, telepon, barang">
     <button class="button">Terapkan filter</button>
   </div>
-  <a class="button secondary admin-refresh" href="?status={{ selected_status }}">Muat ulang</a>
+  <a class="button secondary admin-refresh" href="?status={{ selected_status }}&amp;q={{ search_query|urlencode }}">Muat ulang</a>
 </form>
 <section class="admin-orders-panel" aria-label="Daftar pesanan">
   <div class="admin-orders-panel-heading">
@@ -121,16 +123,16 @@
   <p>Menampilkan {{ orders.start_index }}–{{ orders.end_index }} dari {{ orders.paginator.count }} pesanan</p>
   <div class="admin-pagination-links">
     {% if orders.has_previous %}
-      <a href="?status={{ selected_status }}&amp;page=1">Awal</a>
-      <a href="?status={{ selected_status }}&amp;page={{ orders.previous_page_number }}">Sebelumnya</a>
+      <a href="?status={{ selected_status }}&amp;q={{ search_query|urlencode }}&amp;page=1">Awal</a>
+      <a href="?status={{ selected_status }}&amp;q={{ search_query|urlencode }}&amp;page={{ orders.previous_page_number }}">Sebelumnya</a>
     {% else %}
       <span class="is-disabled">Awal</span>
       <span class="is-disabled">Sebelumnya</span>
     {% endif %}
     <span>Halaman {{ orders.number }} dari {{ orders.paginator.num_pages }}</span>
     {% if orders.has_next %}
-      <a href="?status={{ selected_status }}&amp;page={{ orders.next_page_number }}">Berikutnya</a>
-      <a href="?status={{ selected_status }}&amp;page={{ orders.paginator.num_pages }}">Akhir</a>
+      <a href="?status={{ selected_status }}&amp;q={{ search_query|urlencode }}&amp;page={{ orders.next_page_number }}">Berikutnya</a>
+      <a href="?status={{ selected_status }}&amp;q={{ search_query|urlencode }}&amp;page={{ orders.paginator.num_pages }}">Akhir</a>
     {% else %}
       <span class="is-disabled">Berikutnya</span>
       <span class="is-disabled">Akhir</span>

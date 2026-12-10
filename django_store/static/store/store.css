@@ -267,6 +267,7 @@ nav .account-nav:hover{text-decoration:none}
 .admin-filter-fields{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .admin-filter label{font-size:.9rem;font-weight:700}
 .admin-filter select{min-width:220px;padding:10px 12px;font:inherit}
+.admin-filter input[type=search]{min-width:280px;max-width:380px;padding:10px 12px;border:1px solid #d8cfbe;border-radius:7px;background:#fffefa;color:var(--text);font:inherit}
 .admin-filter .button{width:auto;margin:0;padding:10px 16px;border-radius:7px;font-size:.92rem}
 .admin-refresh{white-space:nowrap}
 .admin-orders-panel{overflow:hidden;border:1px solid #e5e0d3;border-radius:12px;background:#fffefa;box-shadow:0 5px 20px rgba(37,34,26,.045)}
@@ -314,5 +315,5 @@ nav .account-nav:hover{text-decoration:none}
 .admin-orders-empty{padding:34px!important;color:var(--muted);text-align:center}
 .admin-pagination{margin-top:18px}
 @media(max-width:850px){.admin-order-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:700px){.admin-page-heading{align-items:flex-start}.admin-page-heading>.button{width:auto}.admin-filter{align-items:stretch}.admin-filter-fields{align-items:stretch;flex-direction:column}.admin-filter select,.admin-filter-fields .button{width:100%}.admin-refresh{width:100%;text-align:center}.admin-orders-panel-heading{align-items:flex-start}}
+@media(max-width:700px){.admin-page-heading{align-items:flex-start}.admin-page-heading>.button{width:auto}.admin-filter{align-items:stretch}.admin-filter-fields{align-items:stretch;flex-direction:column}.admin-filter select,.admin-filter input[type=search],.admin-filter-fields .button{width:100%;min-width:0;max-width:none}.admin-refresh{width:100%;text-align:center}.admin-orders-panel-heading{align-items:flex-start}}
 @media(max-width:480px){.admin-page-heading{padding:18px}.admin-page-heading>.button{width:100%}.admin-order-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.admin-stat{min-height:74px;padding:12px}.admin-stat span{font-size:.82rem}.admin-stat strong{font-size:1.3rem}.admin-orders-panel-heading{padding:15px}.admin-order-actions{flex-direction:row}.admin-order-actions form{flex:1 1 0}.admin-order-actions .button{width:100%;padding:8px 7px;font-size:.75rem}.admin-order-meta{grid-template-columns:1fr}}

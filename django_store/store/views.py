@@ -465,6 +465,19 @@ def admin_orders(request):
         orders = orders.filter(status=int(status))
     else:
         status = "all"
+    search_query = request.GET.get("q", "").strip()[:100]
+    if search_query:
+        search_filter = (
+            Q(user__store_profile__full_name__icontains=search_query)
+            | Q(user__username__icontains=search_query)
+            | Q(user__email__icontains=search_query)
+            | Q(user__store_profile__phone_number__icontains=search_query)
+            | Q(items__product_name__icontains=search_query)
+        )
+        order_number = search_query[1:].strip() if search_query.startswith("#") else search_query
+        if order_number.isdecimal() and len(order_number) <= 18:
+            search_filter |= Q(pk=int(order_number))
+        orders = orders.filter(search_filter).distinct()
     orders = Paginator(
         orders.order_by("-created_at", "-pk"), ADMIN_ORDERS_PER_PAGE
     ).get_page(
@@ -476,6 +489,7 @@ def admin_orders(request):
         {
             "orders": orders,
             "selected_status": status,
+            "search_query": search_query,
             "total_orders": Order.objects.count(),
             "waiting_count": Order.objects.filter(status=Order.Status.WAITING).count(),
             "paid_count": Order.objects.filter(status=Order.Status.PAID).count(),
@@ -565,9 +579,10 @@ def update_order_payment(request, order_id, status):
 @login_required
 def account(request):
     profile, _ = AccountProfile.objects.get_or_create(user=request.user)
+    form_data = request.session.pop("account_form_data", None) if request.method == "GET" else None
     form = AccountForm(
-        request.POST or None,
-        request.FILES or None,
+        request.POST if request.method == "POST" else form_data,
+        request.FILES if request.method == "POST" else None,
         instance=request.user,
         initial={
             "avatar": profile.avatar,
@@ -585,6 +600,15 @@ def account(request):
     if request.method == "POST" and form.is_valid():
         form.save()
         messages.success(request, "Akun berhasil diperbarui.")
+        return redirect("account")
+    if request.method == "POST":
+        request.session["account_form_data"] = {
+            field_name: request.POST.get(field_name, "")
+            for field_name in form.fields
+            if field_name != "avatar"
+        }
+        for error in form.errors.get("avatar", []):
+            messages.error(request, error)
         return redirect("account")
     return render(
         request,
