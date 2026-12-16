@@ -3,6 +3,8 @@ from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.utils import timezone
 
+from .storage import private_payment_storage
+
 
 class Category(models.Model):
     name = models.CharField(max_length=100, unique=True)
@@ -83,7 +85,9 @@ class Order(models.Model):
     payment_method = models.CharField(
         max_length=50, choices=PaymentMethod.choices, default=PaymentMethod.BANK
     )
-    payment_proof = models.ImageField(upload_to="payments/", blank=True)
+    payment_proof = models.ImageField(
+        upload_to="payments/", blank=True, storage=private_payment_storage
+    )
     status = models.PositiveSmallIntegerField(choices=Status.choices, default=Status.WAITING)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

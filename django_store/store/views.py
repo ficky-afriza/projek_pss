@@ -1,6 +1,7 @@
 from decimal import Decimal
 import json
 import logging
+import mimetypes
 import re
 from secrets import compare_digest
 from urllib.parse import urlencode, urlsplit
@@ -16,7 +17,7 @@ from django.core.cache import cache
 from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import Q
-from django.http import HttpResponseForbidden, JsonResponse
+from django.http import Http404, HttpResponse, HttpResponseForbidden, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -455,6 +456,33 @@ def checkout(request):
 def order_history(request):
     orders = Order.objects.filter(user=request.user).prefetch_related("items")
     return render(request, "store/orders.html", {"orders": orders})
+
+
+@login_required
+@require_GET
+def private_payment_proof(request, path):
+    if not path.startswith("payments/"):
+        raise Http404
+
+    orders = Order.objects.filter(payment_proof=path)
+    if not request.user.is_staff:
+        orders = orders.filter(user=request.user)
+    order = get_object_or_404(orders)
+
+    try:
+        with order.payment_proof.open("rb") as proof:
+            content = proof.read()
+    except FileNotFoundError:
+        raise Http404 from None
+
+    response = HttpResponse(
+        content,
+        content_type=mimetypes.guess_type(path)[0] or "application/octet-stream",
+    )
+    response["Cache-Control"] = "private, no-store"
+    response["Content-Disposition"] = "inline"
+    response["X-Content-Type-Options"] = "nosniff"
+    return response
 
 
 @login_required

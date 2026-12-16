@@ -1,19 +1,23 @@
 from io import BytesIO
+import os
 from tempfile import TemporaryDirectory
 from decimal import Decimal
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from PIL import Image
 from django.contrib.auth.models import User
 from django.core.cache import cache
 from django.core import mail
+from django.core.files.base import ContentFile
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import TestCase, override_settings
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
 from .forms import AccountForm
 from .models import AccountProfile, Category, Discount, Order, OrderItem, Product
+from .storage import VercelBlobStorage
 from .views import ShippingProviderError
 
 
@@ -801,6 +805,42 @@ class StoreFlowTests(TestCase):
             response, f"{reverse('admin_orders')}?status=all#order-{order.pk}"
         )
 
+    def test_payment_proof_is_visible_only_to_owner_and_staff(self):
+        order = Order.objects.create(
+            user=self.user,
+            total=Decimal("50000"),
+            address="Alamat contoh",
+        )
+        with TemporaryDirectory() as media_root, override_settings(MEDIA_ROOT=media_root):
+            order.payment_proof.save(
+                "bukti.png", ContentFile(b"proof-content"), save=True
+            )
+            proof_url = order.payment_proof.url
+            self.assertEqual(
+                proof_url,
+                reverse("payment_proof_file", kwargs={"path": order.payment_proof.name}),
+            )
+
+            self.client.force_login(self.user)
+            owner_response = self.client.get(proof_url)
+            self.assertEqual(owner_response.status_code, 200)
+            self.assertEqual(owner_response.content, b"proof-content")
+            self.assertEqual(owner_response["Cache-Control"], "private, no-store")
+
+            other_user = User.objects.create_user(username="pengguna-lain")
+            self.client.force_login(other_user)
+            self.assertEqual(self.client.get(proof_url).status_code, 404)
+
+            admin_user = User.objects.create_superuser(
+                username="adminuser",
+                email="admin@example.com",
+                password="AdminPassword123!",
+            )
+            self.client.force_login(admin_user)
+            admin_response = self.client.get(proof_url)
+            self.assertEqual(admin_response.status_code, 200)
+            self.assertEqual(admin_response.content, b"proof-content")
+
     def test_admin_can_reject_order_once(self):
         admin_user = User.objects.create_superuser(
             username="adminuser", email="admin@example.com", password="AdminPassword123!"
@@ -1031,3 +1071,57 @@ class StoreFlowTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), [{"service": "REG", "cost": 25000}])
         shipping_options.assert_called_once_with("12345", "jne", 1000)
+
+
+class VercelBlobStorageTests(SimpleTestCase):
+    def test_save_uses_the_configured_store_and_oidc_credentials(self):
+        storage = VercelBlobStorage(
+            access="public",
+            store_id_env="PUBLIC_BLOB_STORE_ID",
+            token_env="PUBLIC_BLOB_READ_WRITE_TOKEN",
+        )
+        upload = SimpleUploadedFile("kaos.png", b"image-content", "image/png")
+        environment = {
+            "PUBLIC_BLOB_STORE_ID": "store_public123",
+            "PUBLIC_BLOB_READ_WRITE_TOKEN": "",
+            "VERCEL_OIDC_TOKEN": "oidc-token",
+        }
+
+        with (
+            patch.dict(os.environ, environment),
+            patch("vercel.api.session") as sdk_session,
+            patch("vercel.blob.sync.put_blob") as put_blob,
+        ):
+            put_blob.return_value = SimpleNamespace(
+                pathname="products/kaos-unique.png"
+            )
+
+            saved_name = storage._save("products/kaos.png", upload)
+
+            options = sdk_session.call_args.kwargs["service_options"][0]
+            credentials = options.credentials_factory()
+
+        self.assertEqual(saved_name, "products/kaos-unique.png")
+        self.assertEqual(credentials.store_id, "store_public123")
+        self.assertEqual(credentials.token, "oidc-token")
+        self.assertEqual(credentials.kind.value, "oidc")
+        put_blob.assert_called_once_with(
+            "products/kaos.png",
+            upload,
+            access="public",
+            content_length=upload.size,
+            content_type="image/png",
+            add_random_suffix=True,
+        )
+
+    def test_public_url_uses_cdn_without_a_blob_metadata_request(self):
+        storage = VercelBlobStorage()
+
+        with patch.dict(os.environ, {"PUBLIC_BLOB_STORE_ID": "store_public123"}):
+            url = storage.url("products/kaos blue.png")
+
+        self.assertEqual(
+            url,
+            "https://public123.public.blob.vercel-storage.com/"
+            "products/kaos%20blue.png",
+        )

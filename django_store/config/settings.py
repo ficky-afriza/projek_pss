@@ -91,16 +91,48 @@ USE_TZ = True
 STATIC_URL = "/static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 STATICFILES_DIRS = [BASE_DIR / "static"]
-STORAGES = {
-    "default": {
+MEDIA_URL = "/media/"
+MEDIA_ROOT = Path(os.environ.get("DJANGO_MEDIA_ROOT", str(BASE_DIR / "media")))
+
+public_blob_store_id = os.environ.get("PUBLIC_BLOB_STORE_ID", "").strip()
+private_blob_store_id = os.environ.get("PRIVATE_BLOB_STORE_ID", "").strip()
+if bool(public_blob_store_id) != bool(private_blob_store_id):
+    raise ImproperlyConfigured(
+        "Configure both PUBLIC_BLOB_STORE_ID and PRIVATE_BLOB_STORE_ID."
+    )
+
+if public_blob_store_id:
+    default_media_storage = {
+        "BACKEND": "store.storage.VercelBlobStorage",
+        "OPTIONS": {
+            "access": "public",
+            "store_id_env": "PUBLIC_BLOB_STORE_ID",
+            "token_env": "PUBLIC_BLOB_READ_WRITE_TOKEN",
+        },
+    }
+    private_media_storage = {
+        "BACKEND": "store.storage.PrivateVercelBlobStorage",
+        "OPTIONS": {
+            "access": "private",
+            "store_id_env": "PRIVATE_BLOB_STORE_ID",
+            "token_env": "PRIVATE_BLOB_READ_WRITE_TOKEN",
+        },
+    }
+else:
+    default_media_storage = {
         "BACKEND": "django.core.files.storage.FileSystemStorage",
-    },
+    }
+    private_media_storage = {
+        "BACKEND": "store.storage.PrivateFileSystemStorage",
+    }
+
+STORAGES = {
+    "default": default_media_storage,
+    "private_media": private_media_storage,
     "staticfiles": {
         "BACKEND": "whitenoise.storage.CompressedStaticFilesStorage",
     },
 }
-MEDIA_URL = "/media/"
-MEDIA_ROOT = Path(os.environ.get("DJANGO_MEDIA_ROOT", str(BASE_DIR / "media")))
 
 if not DEBUG:
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")

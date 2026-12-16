@@ -42,9 +42,29 @@ Alwaysdata runs Python WSGI sites with uWSGI. Do not use Django's `runserver` or
 7. Restart the site from **Web > Sites** after changing its configuration or deploying code. Static assets are collected to `django_store/staticfiles` and served by the configured WhiteNoise middleware.
 8. Confirm the site uses HTTPS, then test login, admin access, checkout, API authorization, and password reset. Alwaysdata automatically provisions HTTPS certificates after the hostname points to its servers.
 
-**Uploads need separate production planning:** this project stores uploaded files locally, and `config/urls.py` exposes `/media/` only when `DEBUG` is enabled. Do not enable public serving for payment proofs. Configure persistent media storage and authenticated delivery for private payment files before relying on uploads in production.
+**Uploads need separate production planning:** without a configured object store, this project stores uploads locally, and `config/urls.py` exposes `/media/` only when `DEBUG` is enabled. Do not enable public serving for payment proofs. Configure persistent media storage before relying on uploads in production.
 
 See Alwaysdata's official guides for [Python WSGI configuration](https://help.alwaysdata.com/en/docs/web-hosting/languages/python/configuration/), [adding a site](https://help.alwaysdata.com/en/docs/web-hosting/sites/add-a-site/), [PostgreSQL](https://help.alwaysdata.com/en/docs/web-hosting/databases/postgresql/), [SSH](https://help.alwaysdata.com/en/docs/web-hosting/remote-access/ssh/), and [HTTPS certificates](https://help.alwaysdata.com/en/docs/web-hosting/sites/ssl-tls/lets-encrypt/).
+
+## Vercel with Blob media
+
+Vercel Functions have a read-only application filesystem. This project uses Vercel Blob for persistent media when both store IDs are configured. Create **two stores** in the Vercel project's **Storage** tab:
+
+1. Create a **public** Blob store for product photos, gallery photos, and profile media. Connect it to the project with the environment-variable prefix `PUBLIC_BLOB`.
+2. Create a **private** Blob store for payment proofs. Connect it with the prefix `PRIVATE_BLOB`.
+3. Connect both stores to the Production and Preview environments you deploy. Vercel's OIDC authentication is used automatically; do not put credentials in the repository or send them in chat.
+4. Confirm the deployment environment contains `PUBLIC_BLOB_STORE_ID` and `PRIVATE_BLOB_STORE_ID`. If using read-write tokens instead of OIDC, the optional token variable names are `PUBLIC_BLOB_READ_WRITE_TOKEN` and `PRIVATE_BLOB_READ_WRITE_TOKEN`.
+5. Redeploy after connecting the stores. Local development continues to use filesystem media when neither store ID is configured.
+
+Public product and profile media use the public store's CDN URLs. Payment proofs use the private store and are delivered through an authenticated application route: customers can see only their own proof, while staff can review all proofs. Do not change the payment-proof store to public.
+
+After deploying a code change, apply pending migrations from the repository root in PowerShell, with `DATABASE_URL` pointing to the same Neon database used by Vercel:
+
+```powershell
+.\.venv\Scripts\python.exe .\django_store\manage.py migrate
+```
+
+Then test product image upload, profile media, and payment proof access as both a customer and an administrator. Existing files in a local or previous Vercel deployment are not transferred automatically; upload them again after enabling Blob. Vercel Blob Hobby usage has monthly limits, so review the [Blob pricing and limits](https://vercel.com/docs/vercel-blob/usage-and-pricing) before using it for real customer data.
 
 ## Render
 

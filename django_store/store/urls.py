@@ -86,6 +86,11 @@ urlpatterns = [
         name="update_order_payment",
     ),
     path("pesanan/", views.order_history, name="order_history"),
+    path(
+        "media/private/<path:path>",
+        views.private_payment_proof,
+        name="payment_proof_file",
+    ),
     path("pesanan/<int:order_id>/bukti/", views.upload_payment_proof, name="upload_payment_proof"),
     path("kontak/", views.contact, name="contact"),
     path("get-location", views.shipping_locations, name="shipping_locations"),
