@@ -94,7 +94,10 @@ STATICFILES_DIRS = [BASE_DIR / "static"]
 MEDIA_URL = "/media/"
 MEDIA_ROOT = Path(os.environ.get("DJANGO_MEDIA_ROOT", str(BASE_DIR / "media")))
 
-public_blob_store_id = os.environ.get("PUBLIC_BLOB_STORE_ID", "").strip()
+public_blob_store_id = (
+    os.environ.get("PUBLIC_BLOB_STORE_ID", "").strip()
+    or os.environ.get("BLOB_STORE_ID", "").strip()
+)
 private_blob_store_id = os.environ.get("PRIVATE_BLOB_STORE_ID", "").strip()
 if bool(public_blob_store_id) != bool(private_blob_store_id):
     raise ImproperlyConfigured(

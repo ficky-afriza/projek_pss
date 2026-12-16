@@ -21,24 +21,37 @@ class VercelBlobStorage(Storage):
         self.store_id_env = store_id_env
         self.token_env = token_env
 
+    def _environment_value(self, name):
+        value = os.environ.get(name, "").strip()
+        if value or self.access != "public":
+            return value
+
+        fallback_names = {
+            "PUBLIC_BLOB_STORE_ID": "BLOB_STORE_ID",
+            "PUBLIC_BLOB_READ_WRITE_TOKEN": "BLOB_READ_WRITE_TOKEN",
+        }
+        fallback_name = fallback_names.get(name)
+        return os.environ.get(fallback_name, "").strip() if fallback_name else ""
+
     def _blob_call(self, method_name, *args, **kwargs):
         from vercel import blob
         from vercel.api import session
 
-        store_id = os.environ.get(self.store_id_env, "").strip()
+        store_id = self._environment_value(self.store_id_env)
         if not store_id:
             raise ImproperlyConfigured(
                 f"Set {self.store_id_env} to use Vercel Blob storage."
             )
 
-        token = os.environ.get(self.token_env, "").strip()
+        token = os.environ.get("VERCEL_OIDC_TOKEN", "").strip()
         if token:
             credentials = blob.BlobCredentials(
                 token=token,
                 store_id=store_id,
+                kind=blob.CredentialKind.OIDC,
             )
         else:
-            token = os.environ.get("VERCEL_OIDC_TOKEN", "").strip()
+            token = self._environment_value(self.token_env)
             if not token:
                 raise ImproperlyConfigured(
                     f"Connect the Blob store or set {self.token_env}."
@@ -46,7 +59,6 @@ class VercelBlobStorage(Storage):
             credentials = blob.BlobCredentials(
                 token=token,
                 store_id=store_id,
-                kind=blob.CredentialKind.OIDC,
             )
 
         options = blob.sync.SyncBlobServiceOptions(
@@ -92,7 +104,7 @@ class VercelBlobStorage(Storage):
     def url(self, name):
         if self.access != "public":
             raise ValueError("Private Blob files must be served by an authorized view.")
-        store_id = os.environ.get(self.store_id_env, "").strip()
+        store_id = self._environment_value(self.store_id_env)
         if not store_id:
             raise ImproperlyConfigured(
                 f"Set {self.store_id_env} to use Vercel Blob storage."

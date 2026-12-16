@@ -50,7 +50,7 @@ See Alwaysdata's official guides for [Python WSGI configuration](https://help.al
 
 Vercel Functions have a read-only application filesystem. This project uses Vercel Blob for persistent media when both store IDs are configured. Create **two stores** in the Vercel project's **Storage** tab:
 
-1. Create a **public** Blob store for product photos, gallery photos, and profile media. Connect it to the project with the environment-variable prefix `PUBLIC_BLOB`.
+1. Create a **public** Blob store for product photos, gallery photos, and profile media. Connect it to the project with the environment-variable prefix `PUBLIC_BLOB`. If an existing public store uses Vercel's default `BLOB` prefix, the app also accepts its `BLOB_STORE_ID` and `BLOB_READ_WRITE_TOKEN` variables.
 2. Create a **private** Blob store for payment proofs. Connect it with the prefix `PRIVATE_BLOB`.
 3. Connect both stores to the Production and Preview environments you deploy. Vercel's OIDC authentication is used automatically; do not put credentials in the repository or send them in chat.
 4. Confirm the deployment environment contains `PUBLIC_BLOB_STORE_ID` and `PRIVATE_BLOB_STORE_ID`. If using read-write tokens instead of OIDC, the optional token variable names are `PUBLIC_BLOB_READ_WRITE_TOKEN` and `PRIVATE_BLOB_READ_WRITE_TOKEN`.

@@ -1125,3 +1125,31 @@ class VercelBlobStorageTests(SimpleTestCase):
             "https://public123.public.blob.vercel-storage.com/"
             "products/kaos%20blue.png",
         )
+
+    def test_public_storage_accepts_default_vercel_store_variables(self):
+        storage = VercelBlobStorage()
+        upload = SimpleUploadedFile("kaos.png", b"image-content", "image/png")
+        environment = {
+            "BLOB_STORE_ID": "store_public123",
+            "BLOB_READ_WRITE_TOKEN": "public-token",
+            "PUBLIC_BLOB_STORE_ID": "",
+            "PUBLIC_BLOB_READ_WRITE_TOKEN": "",
+            "VERCEL_OIDC_TOKEN": "",
+        }
+
+        with (
+            patch.dict(os.environ, environment),
+            patch("vercel.api.session") as sdk_session,
+            patch("vercel.blob.sync.put_blob") as put_blob,
+        ):
+            put_blob.return_value = SimpleNamespace(
+                pathname="products/kaos-unique.png"
+            )
+            storage._save("products/kaos.png", upload)
+
+            options = sdk_session.call_args.kwargs["service_options"][0]
+            credentials = options.credentials_factory()
+
+        self.assertEqual(credentials.store_id, "store_public123")
+        self.assertEqual(credentials.token, "public-token")
+        self.assertEqual(credentials.kind.value, "read_write")
