@@ -21,6 +21,6 @@
   notice.className = "notice error";
   notice.setAttribute("role", "alert");
   notice.textContent =
-    "Anda terlalu sering me-refresh halaman (3 kali dalam 10 detik). Tunggu sebentar sebelum mencoba lagi.";
+    "Anda terlalu sering me-refresh halaman. Tunggu beberapa saat sebelum mencoba lagi.";
   main.prepend(notice);
 })();
