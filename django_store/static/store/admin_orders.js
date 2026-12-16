@@ -1,4 +1,25 @@
 (function () {
+  const filterForm = document.querySelector(".admin-filter");
+  const searchInput = document.getElementById("order-search");
+  if (filterForm && searchInput) {
+    let searchTimeout;
+    let submittedQuery = searchInput.value.trim();
+    searchInput.addEventListener("input", function () {
+      window.clearTimeout(searchTimeout);
+      searchTimeout = window.setTimeout(function () {
+        const query = searchInput.value.trim();
+        if (query === submittedQuery) return;
+
+        submittedQuery = query;
+        if (typeof filterForm.requestSubmit === "function") {
+          filterForm.requestSubmit();
+        } else {
+          filterForm.submit();
+        }
+      }, 500);
+    });
+  }
+
   const panel = document.getElementById("admin-order-notifications");
   if (!panel) return;
 
