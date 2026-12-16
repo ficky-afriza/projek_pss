@@ -16,7 +16,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.cache import cache
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Count, Max, Q
 from django.http import Http404, HttpResponse, HttpResponseForbidden, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -517,6 +517,13 @@ def admin_orders(request):
     ).get_page(
         request.GET.get("page")
     )
+    order_summary = Order.objects.aggregate(
+        total=Count("pk"),
+        waiting=Count("pk", filter=Q(status=Order.Status.WAITING)),
+        paid=Count("pk", filter=Q(status=Order.Status.PAID)),
+        rejected=Count("pk", filter=Q(status=Order.Status.REJECTED)),
+        latest_order_id=Max("pk"),
+    )
     return render(
         request,
         "store/admin_orders.html",
@@ -524,13 +531,11 @@ def admin_orders(request):
             "orders": orders,
             "selected_status": status,
             "search_query": search_query,
-            "total_orders": Order.objects.count(),
-            "waiting_count": Order.objects.filter(status=Order.Status.WAITING).count(),
-            "paid_count": Order.objects.filter(status=Order.Status.PAID).count(),
-            "rejected_count": Order.objects.filter(status=Order.Status.REJECTED).count(),
-            "latest_order_id": (
-                Order.objects.order_by("-pk").values_list("pk", flat=True).first() or 0
-            ),
+            "total_orders": order_summary["total"],
+            "waiting_count": order_summary["waiting"],
+            "paid_count": order_summary["paid"],
+            "rejected_count": order_summary["rejected"],
+            "latest_order_id": order_summary["latest_order_id"] or 0,
         },
     )
 
@@ -553,12 +558,7 @@ def admin_order_updates(request):
         .prefetch_related("items")
         .order_by("pk")[:20]
     )
-    latest_order_id = (
-        new_orders[-1].pk
-        if new_orders
-        else Order.objects.order_by("-pk").values_list("pk", flat=True).first()
-        or after_id
-    )
+    latest_order_id = new_orders[-1].pk if new_orders else after_id
     return JsonResponse(
         {
             "latest_id": latest_order_id,
