@@ -65,6 +65,52 @@ class StoreFlowTests(TestCase):
         self.assertContains(docs_response, "Dokumentasi API")
         self.assertContains(docs_response, "/api/produk/")
         self.assertContains(docs_response, "X-API-Key")
+        self.assertContains(docs_response, "/docs/admin/")
+        self.assertContains(docs_response, "sesi admin yang sudah login")
+
+    @patch("store.views._verify_login_recaptcha", return_value=(True, None))
+    def test_docs_admin_login_redirects_staff_to_dashboard(self, verify_recaptcha):
+        response = self.client.get(reverse("docs_admin"))
+
+        self.assertEqual(response.status_code, 302)
+        self.assertIn(f"next={reverse('docs_admin')}", response["Location"])
+        login_page = self.client.get(response["Location"])
+        self.assertContains(
+            login_page,
+            f'name="next" value="{reverse("docs_admin")}"',
+        )
+
+        admin_user = User.objects.create_superuser(
+            username="adminuser",
+            email="admin@example.com",
+            password="AdminPassword123!",
+        )
+        response = self.client.post(
+            response["Location"],
+            {
+                "username": admin_user.username,
+                "password": "AdminPassword123!",
+                "g-recaptcha-response": "test-token",
+                "next": reverse("docs_admin"),
+            },
+        )
+
+        self.assertRedirects(response, reverse("docs_admin"))
+        self.assertContains(self.client.get(reverse("docs_admin")), "Konfirmasi pesanan")
+
+    @patch("store.views._verify_login_recaptcha", return_value=(True, None))
+    def test_login_rejects_external_next_redirect(self, verify_recaptcha):
+        response = self.client.post(
+            reverse("login"),
+            {
+                "username": self.user.username,
+                "password": "KataSandiAman123!",
+                "g-recaptcha-response": "test-token",
+                "next": "https://example.com/",
+            },
+        )
+
+        self.assertRedirects(response, reverse("home"))
 
     def test_registration_creates_and_logs_in_new_user(self):
         response = self.client.post(
@@ -129,6 +175,7 @@ class StoreFlowTests(TestCase):
         )
 
         self.assertContains(response, "Batas percobaan masuk tercapai.")
+        self.assertContains(response, "coba lagi setelah 1 menit.")
         self.assertFalse(response.wsgi_request.user.is_authenticated)
 
     @patch("store.views._verify_login_recaptcha", return_value=(True, None))
@@ -530,6 +577,8 @@ class StoreFlowTests(TestCase):
     def test_admin_order_page_is_staff_only(self):
         self.client.force_login(self.user)
         response = self.client.get(reverse("admin_orders"))
+        self.assertEqual(response.status_code, 403)
+        response = self.client.get(reverse("docs_admin"))
         self.assertEqual(response.status_code, 403)
         response = self.client.get(reverse("admin_order_updates"))
         self.assertEqual(response.status_code, 403)

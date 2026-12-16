@@ -13,6 +13,7 @@ urlpatterns = [
         TemplateView.as_view(template_name="store/api_docs.html"),
         name="api_docs",
     ),
+    path("docs/admin/", views.admin_orders, name="docs_admin"),
     path("produk/<int:product_id>/", views.product_detail, name="product_detail"),
     path("register/", views.register, name="register"),
     path("login/", views.login_view, name="login"),

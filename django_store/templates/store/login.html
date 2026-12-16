@@ -5,6 +5,7 @@
   <h1>Masuk</h1>
   {% if error %}<div class="notice error">{{ error }}</div>{% endif %}
   <form method="post" class="auth-form">{% csrf_token %}
+    {% if next_url %}<input type="hidden" name="next" value="{{ next_url }}">{% endif %}
     <label>
       <span>Username</span>
       <input name="username" autocomplete="username" value="{{ username_value }}" required>

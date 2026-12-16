@@ -6,19 +6,21 @@ Import [`postman/TokoFR.postman_collection.json`](postman/TokoFR.postman_collect
 
 ## Authentication
 
-`GET /api` and `GET /api/produk/` require the `X-API-Key` header. Set `API_KEY` in the server's ignored `.env` file. Requests with no configured key or an invalid key receive HTTP `401`.
+`GET /api/transaksi` and `GET /api/produk/` require the `X-API-Key` header. Set `API_KEY` in the server's ignored `.env` file. Requests with no configured key or an invalid key receive HTTP `401`.
 
-`GET /api/transaksi` is for the admin dashboard and requires an authenticated admin session. Anonymous clients receive HTTP `401`; signed-in non-admin accounts receive HTTP `403`. The endpoint allows up to 10 requests per minute per IP. API-key endpoints allow up to 30 requests per minute per IP.
+`GET /api` is for admin transaction data and requires an authenticated admin session. Anonymous clients receive HTTP `401`; signed-in non-admin accounts receive HTTP `403`. It allows up to 10 requests per minute per IP. API-key endpoints allow up to 30 requests per minute per IP.
+
+To open the web admin order dashboard, visit `/docs/admin/`. Guests are sent to the login page and, after a successful login, returned to the dashboard. Only staff/admin accounts can access it.
 
 State-changing web actions use POST and the application enables CSRF verification.
 
 ## Endpoints
 
-### List transactions with an API key
+### Admin transactions with a login session
 
 `GET /api`
 
-Headers: `X-API-Key: <API_KEY>`
+Requires the current admin's session cookie. Supports `page`, `perPage`, `status`, and `username`; response contains `data` and `pagination`.
 
 Query parameters:
 
@@ -29,13 +31,15 @@ Query parameters:
 | `status` | Optional transaction status: `0`, `1`, or `2` |
 | `username` | Optional partial username match |
 
-The JSON response contains `results` and a `pagination` object (`page`, `perPage`, `total`, `totalPages`). Each result includes transaction details.
+The JSON response contains `data` and a `pagination` object (`page`, `perPage`, `total`, `totalPages`). Each result includes transaction details.
 
-### Admin dashboard transactions
+### List transactions with an API key
 
 `GET /api/transaksi?page=1&perPage=10`
 
-Requires the current admin's session cookie. Supports `page`, `perPage`, `status`, and `username`; response contains `data` and `pagination`. This endpoint is rate-limited to 10 requests per minute per IP.
+Headers: `X-API-Key: <API_KEY>`
+
+Supports `page`, `perPage`, `status`, and `username`; response contains `results` and `pagination`. This endpoint is rate-limited to 30 requests per minute per IP.
 
 ### List products
 

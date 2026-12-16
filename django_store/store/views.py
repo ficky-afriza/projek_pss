@@ -20,6 +20,7 @@ from django.http import HttpResponseForbidden, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_GET, require_POST
 
 from .forms import AccountForm, CheckoutForm, ContactForm, RegistrationForm
@@ -29,7 +30,7 @@ from .models import AccountProfile, Category, ContactMessage, Discount, Order, O
 logger = logging.getLogger(__name__)
 
 LOGIN_ATTEMPT_LIMIT = 3
-LOGIN_ATTEMPT_WINDOW_SECONDS = 5 * 60
+LOGIN_ATTEMPT_WINDOW_SECONDS = 60
 ADMIN_ORDERS_PER_PAGE = 4
 
 
@@ -117,6 +118,7 @@ def _render_login(request, error=None, username=""):
                 settings.RECAPTCHA_SITE_KEY and settings.RECAPTCHA_SECRET_KEY
             ),
             "username_value": username,
+            "next_url": request.POST.get("next") or request.GET.get("next", ""),
         },
     )
 
@@ -204,10 +206,7 @@ def login_view(request):
             LOGIN_ATTEMPT_LIMIT,
             timeout=LOGIN_ATTEMPT_WINDOW_SECONDS,
         ):
-            error = (
-                "Batas percobaan masuk tercapai. Silakan coba lagi setelah beberapa "
-                "saat (maksimal 5 menit)."
-            )
+            error = "Batas percobaan masuk tercapai. Silakan coba lagi setelah 1 menit."
         else:
             captcha_valid, error = _verify_login_recaptcha(
                 request, request.POST.get("g-recaptcha-response", "").strip()
@@ -223,6 +222,13 @@ def login_view(request):
                 else:
                     cache.delete(_rate_limit_cache_key(request, "login"))
                     login(request, user)
+                    next_url = request.POST.get("next", "")
+                    if url_has_allowed_host_and_scheme(
+                        next_url,
+                        allowed_hosts={request.get_host()},
+                        require_https=request.is_secure(),
+                    ):
+                        return redirect(next_url)
                     return redirect("home")
         return _render_login(request, error, username)
     return _render_login(request)

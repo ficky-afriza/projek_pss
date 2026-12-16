@@ -34,7 +34,7 @@ Untuk menjalankan aplikasi, gunakan perintah ini dari folder utama proyek:
 
 Buka `http://127.0.0.1:8000`. Biarkan terminal server tetap terbuka selama aplikasi digunakan; tekan `Ctrl+C` untuk menghentikannya. Perintah setup dan migrasi cukup dijalankan saat pertama kali atau setelah ada perubahan dependensi/migrasi.
 
-Login membatasi hingga 3 percobaan gagal dari alamat IP yang sama dalam 5 menit. Setelah batas tercapai, tunggu jendela 5 menit berakhir sebelum mencoba lagi. Login yang berhasil menghapus hitungan percobaan dari alamat tersebut.
+Login membatasi hingga 3 percobaan gagal dari alamat IP yang sama dalam 1 menit. Setelah batas tercapai, tunggu 1 menit sebelum mencoba lagi. Login yang berhasil menghapus hitungan percobaan dari alamat tersebut.
 
 Jika perlu membuat akun admin untuk mengelola produk dan data di `/admin/`, jalankan perintah ini dari folder utama proyek dan ikuti prompt-nya:
 
